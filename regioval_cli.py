@@ -15,68 +15,99 @@ DB_USERS_FILE = "d1_pengguna.json"
 DB_ECONOMY_CACHE = "d3_indikator_ekonomi.json"
 DB_HISTORY_FILE = "d4_riwayat_rekomendasi.json"
 
-# Data default indikator ekonomi (Fallback Cache - SKPL Pasal 3.2.5)
+# Pemetaan Kode ISO-2 ke ISO-3 untuk World Bank Open Data API
+ISO3_MAP = {
+    "ID": "IDN", "JP": "JPN", "KR": "KOR", "CN": "CHN", "IN": "IND", "PH": "PHL",
+    "US": "USA", "BR": "BRA", "AR": "ARG",
+    "DE": "DEU", "GB": "GBR",
+    "TR": "TUR"
+}
+
+# Daftar Benua yang didukung untuk filter
+CONTINENTS = ["Semua Benua", "Asia", "Amerika", "Eropa", "Timur Tengah"]
+
+# Data default indikator ekonomi 12 Negara Kunci Pasar Game (Fallback Cache)
 DEFAULT_ECONOMY_DATA = {
-    "last_updated": "2026-12-03 09:00:00 (Cached)",
+    "last_updated": "2026-12-03 17:30:00 (Cached)",
     "source": "World Bank / IMF Cached Dataset",
     "regions": {
+        # --- BENUA ASIA ---
         "ID": {
             "name": "Indonesia",
+            "continent": "Asia",
             "currency": "IDR",
             "symbol": "Rp",
             "rate_usd": 16000.0,
-            "ppp_index": 0.60,       # Relatif AS = 1.00
-            "income_index": 0.55,    # Relatif AS = 1.00
-            "cost_living": 0.65,     # Relatif AS = 1.00
-            "inflation": 0.028,      # 2.8%
+            "ppp_index": 0.60,
+            "income_index": 0.55,
+            "cost_living": 0.58,
+            "inflation": 0.028,
             "steam_current": 399000
         },
-        "BR": {
-            "name": "Brasil",
-            "currency": "BRL",
-            "symbol": "R$",
-            "rate_usd": 5.00,
-            "ppp_index": 0.68,
-            "income_index": 0.62,
-            "cost_living": 0.71,
-            "inflation": 0.042,
-            "steam_current": 135.00
+        "JP": {
+            "name": "Jepang",
+            "continent": "Asia",
+            "currency": "JPY",
+            "symbol": "¥",
+            "rate_usd": 152.0,
+            "ppp_index": 0.85,
+            "income_index": 0.88,
+            "cost_living": 0.86,
+            "inflation": 0.024,
+            "steam_current": 3400
         },
-        "TR": {
-            "name": "Turki",
-            "currency": "TRY",
-            "symbol": "₺",
-            "rate_usd": 35.00,
-            "ppp_index": 0.61,
-            "income_index": 0.54,
-            "cost_living": 0.62,
-            "inflation": 0.284,
-            "steam_current": 290.00
+        "KR": {
+            "name": "Korea Selatan",
+            "continent": "Asia",
+            "currency": "KRW",
+            "symbol": "₩",
+            "rate_usd": 1380.0,
+            "ppp_index": 0.82,
+            "income_index": 0.86,
+            "cost_living": 0.84,
+            "inflation": 0.023,
+            "steam_current": 32000
+        },
+        "CN": {
+            "name": "Tiongkok",
+            "continent": "Asia",
+            "currency": "CNY",
+            "symbol": "¥",
+            "rate_usd": 7.25,
+            "ppp_index": 0.66,
+            "income_index": 0.64,
+            "cost_living": 0.65,
+            "inflation": 0.006,
+            "steam_current": 108.00
         },
         "IN": {
             "name": "India",
+            "continent": "Asia",
             "currency": "INR",
             "symbol": "₹",
-            "rate_usd": 84.00,
+            "rate_usd": 84.0,
             "ppp_index": 0.48,
             "income_index": 0.42,
             "cost_living": 0.45,
             "inflation": 0.048,
             "steam_current": 1300
         },
-        "AR": {
-            "name": "Argentina",
-            "currency": "ARS",
-            "symbol": "ARS ",
-            "rate_usd": 1200.0,
-            "ppp_index": 0.57,
-            "income_index": 0.50,
-            "cost_living": 0.59,
-            "inflation": 0.310,
-            "steam_current": 18500
+        "PH": {
+            "name": "Filipina",
+            "continent": "Asia",
+            "currency": "PHP",
+            "symbol": "₱",
+            "rate_usd": 58.5,
+            "ppp_index": 0.56,
+            "income_index": 0.51,
+            "cost_living": 0.54,
+            "inflation": 0.032,
+            "steam_current": 910.00
         },
+        # --- BENUA AMERIKA ---
         "US": {
             "name": "Amerika Serikat",
+            "continent": "Amerika",
             "currency": "USD",
             "symbol": "$",
             "rate_usd": 1.0,
@@ -85,6 +116,68 @@ DEFAULT_ECONOMY_DATA = {
             "cost_living": 1.00,
             "inflation": 0.025,
             "steam_current": 29.99
+        },
+        "BR": {
+            "name": "Brasil",
+            "continent": "Amerika",
+            "currency": "BRL",
+            "symbol": "R$",
+            "rate_usd": 5.80,
+            "ppp_index": 0.68,
+            "income_index": 0.62,
+            "cost_living": 0.65,
+            "inflation": 0.042,
+            "steam_current": 88.99
+        },
+        "AR": {
+            "name": "Argentina",
+            "continent": "Amerika",
+            "currency": "ARS",
+            "symbol": "ARS ",
+            "rate_usd": 1050.0,
+            "ppp_index": 0.57,
+            "income_index": 0.50,
+            "cost_living": 0.54,
+            "inflation": 0.310,
+            "steam_current": 14990
+        },
+        # --- BENUA EROPA ---
+        "DE": {
+            "name": "Jerman (Zona Euro)",
+            "continent": "Eropa",
+            "currency": "EUR",
+            "symbol": "€",
+            "rate_usd": 0.94,
+            "ppp_index": 0.96,
+            "income_index": 0.95,
+            "cost_living": 0.96,
+            "inflation": 0.021,
+            "steam_current": 28.99
+        },
+        "GB": {
+            "name": "Inggris",
+            "continent": "Eropa",
+            "currency": "GBP",
+            "symbol": "£",
+            "rate_usd": 0.79,
+            "ppp_index": 0.97,
+            "income_index": 0.94,
+            "cost_living": 0.96,
+            "inflation": 0.023,
+            "steam_current": 24.99
+        },
+        # --- TIMUR TENGAH ---
+        "TR": {
+            "name": "Turki",
+            "continent": "Timur Tengah",
+            "currency": "TRY",
+            "symbol": "₺",
+            "rate_usd": 35.0,
+            "ppp_index": 0.61,
+            "income_index": 0.54,
+            "cost_living": 0.58,
+            "inflation": 0.284,
+            "steam_current": 290.00
         }
     }
 }
@@ -92,9 +185,6 @@ DEFAULT_ECONOMY_DATA = {
 # ==============================================================================
 # UTILITAS & MANAJEMEN BASIS DATA LOKAL
 # ==============================================================================
-def clear_screen():
-    os.system('cls' if os.name == 'nt' else 'clear')
-
 def hash_password(password: str) -> str:
     return hashlib.sha256(password.encode('utf-8')).hexdigest()
 
@@ -113,7 +203,7 @@ def save_json(filepath: str, data):
         json.dump(data, f, indent=2, ensure_ascii=False)
 
 def format_currency(amount: float, currency: str, symbol: str) -> str:
-    if currency in ["IDR", "ARS", "INR"]:
+    if currency in ["IDR", "ARS", "INR", "JPY", "KRW"]:
         return f"{symbol}{int(round(amount)):,}".replace(",", ".")
     return f"{symbol}{amount:,.2f}"
 
@@ -126,13 +216,25 @@ def psychological_round(amount: float, currency: str) -> float:
             if rem in [8, 0]:
                 thousands = (thousands // 10) * 10 - 1
         return float(max(thousands * 1000, 1000))
-    elif currency == "ARS":
-        return float(round(amount / 100) * 100)
+    elif currency == "KRW":
+        return float(max(round(amount / 100) * 100, 100))
+    elif currency in ["ARS", "JPY"]:
+        return float(max(round(amount / 10) * 10, 10))
     elif currency == "INR":
-        return float(round(amount / 10) * 10)
+        return float(max(round(amount / 5) * 5, 5))
     else:
         whole = int(round(amount))
         return max(whole - 0.01, 0.99)
+
+def select_continent_filter() -> str:
+    """Menampilkan menu pemilihan benua dan mengembalikan nama benua terpilih."""
+    print("\nFilter Wilayah / Benua:")
+    for idx, cont in enumerate(CONTINENTS, 1):
+        print(f"  {idx}. {cont}")
+    choice = input("Pilih wilayah [1-5, default=1]: ").strip()
+    if choice.isdigit() and 1 <= int(choice) <= len(CONTINENTS):
+        return CONTINENTS[int(choice) - 1]
+    return "Semua Benua"
 
 # ==============================================================================
 # MODUL 1: AUTENTIKASI PENGGUNA (D1)
@@ -180,46 +282,109 @@ def login_cli():
     return None
 
 # ==============================================================================
-# MODUL 2: AUTO-INGESTION KURS & DATA EKONOMI (D3)
+# MODUL 2: AUTO-INGESTION KURS & WORLD BANK API (D3)
 # ==============================================================================
-def sync_exchange_rates():
-    print("\n[*] Menghubungi API Kurs Mata Uang (open.er-api.com)...")
-    econ_data = load_json(DB_ECONOMY_CACHE, DEFAULT_ECONOMY_DATA)
-    url = "https://open.er-api.com/v6/latest/USD"
+def fetch_json_api(url: str, timeout: int = 10):
+    req = urllib.request.Request(url, headers={'User-Agent': 'RegioVal-CLI/2.1'})
+    with urllib.request.urlopen(req, timeout=timeout) as resp:
+        return json.loads(resp.read().decode('utf-8'))
 
+def fetch_world_bank_indicator(indicator_code: str) -> dict:
+    """Mengambil nilai non-null terbaru dari World Bank API untuk 12 negara."""
+    countries = ";".join(ISO3_MAP.values())
+    url = f"https://api.worldbank.org/v2/country/{countries}/indicator/{indicator_code}?format=json&mrnev=1&per_page=50"
+    data = fetch_json_api(url)
+    results = {}
+    if isinstance(data, list) and len(data) > 1 and isinstance(data[1], list):
+        for entry in data[1]:
+            iso3 = entry.get("countryiso3code")
+            val = entry.get("value")
+            if iso3 and val is not None:
+                results[iso3] = float(val)
+    return results
+
+def sync_economy_data():
+    print("\n[*] Memulai sinkronisasi data live untuk 12 negara dari API publik...")
+    econ_data = load_json(DB_ECONOMY_CACHE, DEFAULT_ECONOMY_DATA)
+    success_fx = False
+    success_wb = False
+
+    # 1. Ambil Kurs Live dari ExchangeRate API
     try:
-        req = urllib.request.Request(url, headers={'User-Agent': 'RegioVal-CLI/1.0'})
-        with urllib.request.urlopen(req, timeout=5) as resp:
-            payload = json.loads(resp.read().decode('utf-8'))
-            if payload.get("result") == "success":
-                rates = payload.get("rates", {})
-                for code, reg in econ_data["regions"].items():
-                    curr = reg["currency"]
-                    if curr in rates:
-                        reg["rate_usd"] = float(rates[curr])
-                econ_data["last_updated"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S (Live API)")
-                econ_data["source"] = "Open Exchange Rates API + World Bank PPP"
-                save_json(DB_ECONOMY_CACHE, econ_data)
-                print("[+] Sinkronisasi kurs live berhasil!")
-            else:
-                print("[!] Respons API tidak valid, menggunakan data cache lokal.")
-    except (urllib.error.URLError, TimeoutError, Exception) as e:
-        print(f"[!] Gagal terhubung ke internet ({e}). Menggunakan fallback cache lokal.")
+        print("    -> Mengambil kurs mata uang live (open.er-api.com)...")
+        fx_payload = fetch_json_api("https://open.er-api.com/v6/latest/USD")
+        if fx_payload.get("result") == "success":
+            rates = fx_payload.get("rates", {})
+            for code, reg in econ_data["regions"].items():
+                curr = reg["currency"]
+                if curr in rates:
+                    reg["rate_usd"] = float(rates[curr])
+            success_fx = True
+            print("    [+] Kurs 12 mata uang berhasil diperbarui.")
+    except Exception as e:
+        print(f"    [!] Gagal mengambil kurs live ({e}).")
+
+    # 2. Ambil Indikator Ekonomi dari World Bank Open Data API
+    try:
+        print("    -> Mengambil indikator PPP, GNI per Kapita, & Inflasi (api.worldbank.org)...")
+        ppp_raw = fetch_world_bank_indicator("PA.NUS.PPP")
+        gni_raw = fetch_world_bank_indicator("NY.GNP.PCAP.PP.CD")
+        inf_raw = fetch_world_bank_indicator("FP.CPI.TOTL.ZG")
+
+        us_gni = gni_raw.get("USA", 80000.0)
+
+        for code, reg in econ_data["regions"].items():
+            if code == "US":
+                continue
+            iso3 = ISO3_MAP.get(code)
+
+            if iso3 in ppp_raw and reg["rate_usd"] > 0:
+                price_level_ratio = ppp_raw[iso3] / reg["rate_usd"]
+                reg["ppp_index"] = round(min(max(price_level_ratio ** 0.5, 0.35), 0.98), 2)
+
+            if iso3 in gni_raw and us_gni > 0:
+                income_ratio = gni_raw[iso3] / us_gni
+                reg["income_index"] = round(min(max(income_ratio ** 0.35, 0.30), 0.98), 2)
+
+            reg["cost_living"] = round((reg["ppp_index"] * 0.6) + (reg["income_index"] * 0.4), 2)
+
+            if iso3 in inf_raw:
+                reg["inflation"] = round(max(inf_raw[iso3] / 100.0, 0.0), 4)
+
+        success_wb = True
+        print("    [+] Indikator makroekonomi World Bank berhasil diperbarui.")
+    except Exception as e:
+        print(f"    [!] Gagal mengambil data World Bank ({e}).")
+
+    if success_fx or success_wb:
+        econ_data["last_updated"] = datetime.now().strftime("%Y-%m-%d %H:%M:%S (Live API)")
+        econ_data["source"] = "Open Exchange Rates API + World Bank Open Data API"
+        save_json(DB_ECONOMY_CACHE, econ_data)
+        print("[+] Cache lokal (d3_indikator_ekonomi.json) telah diperbarui!")
+    else:
+        print("[!] Semua API gagal dijangkau. Sistem tetap menggunakan fallback cache lokal.")
 
 def view_economy_indicators():
     econ_data = load_json(DB_ECONOMY_CACHE, DEFAULT_ECONOMY_DATA)
-    print("\n" + "=" * 88)
-    print(f"DATA INDIKATOR EKONOMI REGIONAL | Update: {econ_data['last_updated']}")
-    print("=" * 88)
-    print(f"{'KODE':<5} {'NEGARA':<18} {'KURS/USD':<12} {'PPP':<7} {'INCOME':<8} {'COST':<7} {'INFLASI':<8}")
-    print("-" * 88)
+    selected_cont = select_continent_filter()
+
+    print("\n" + "=" * 105)
+    print(f"DATA INDIKATOR EKONOMI REGIONAL [{selected_cont.upper()}] | Update: {econ_data['last_updated']}")
+    print(f"Sumber: {econ_data.get('source', 'Cached Dataset')}")
+    print("=" * 105)
+    print(f"{'KODE':<5} {'NEGARA':<20} {'BENUA':<14} {'KURS/USD':<12} {'PPP':<7} {'INCOME':<8} {'COST':<7} {'INFLASI':<8}")
+    print("-" * 105)
+
     for code, r in econ_data["regions"].items():
-        print(f"{code:<5} {r['name']:<18} {r['rate_usd']:<12,.2f} {r['ppp_index']:<7.2f} "
+        cont = r.get("continent", "Lainnya")
+        if selected_cont != "Semua Benua" and cont != selected_cont:
+            continue
+        print(f"{code:<5} {r['name']:<20} {cont:<14} {r['rate_usd']:<12,.2f} {r['ppp_index']:<7.2f} "
               f"{r['income_index']:<8.2f} {r['cost_living']:<7.2f} {r['inflation']*100:<6.1f}%")
-    print("=" * 88)
+    print("=" * 105)
 
 # ==============================================================================
-# MODUL 3: KALKULATOR HARGA REGIONAL MULTI-VARIABEL (D4)
+# MODUL 3: KALKULATOR HARGA REGIONAL MULTI-VARIABEL PER BENUA (D4)
 # ==============================================================================
 def calculate_regional_pricing(current_user: dict):
     econ_data = load_json(DB_ECONOMY_CACHE, DEFAULT_ECONOMY_DATA)
@@ -233,64 +398,75 @@ def calculate_regional_pricing(current_user: dict):
         print("[!] Harga USD harus berupa angka positif.")
         return
 
-    print("\nBobot Variabel (Kosongkan/Enter untuk default: PPP=0.45, Income=0.30, Cost=0.15, Inflasi=0.10):")
-    w_ppp = 0.45
-    w_inc = 0.30
-    w_cos = 0.15
-    w_inf = 0.10
+    selected_cont = select_continent_filter()
+    w_ppp, w_inc, w_cos, w_inf = 0.45, 0.30, 0.15, 0.10
 
     results = []
-    print("\n" + "=" * 98)
-    print(f"HASIL REKOMENDASI HARGA REGIONAL: {game_title.upper()} (Base: ${base_usd:.2f} USD)")
-    print("=" * 98)
-    print(f"{'REGION':<18} {'REKOMENDASI':<18} {'SETARA USD':<12} {'DISKON REG':<12} {'STEAM STD':<18}")
-    print("-" * 98)
+    print("\n" + "=" * 112)
+    print(f"REKOMENDASI HARGA REGIONAL: {game_title.upper()} | Base: ${base_usd:.2f} USD | Filter: {selected_cont}")
+    print("=" * 112)
+    print(f"{'REGION':<24} {'BENUA':<14} {'REKOMENDASI':<18} {'SETARA USD':<12} {'DISKON REG':<12} {'STEAM STD':<18}")
+    print("-" * 112)
 
-    for code, r in econ_data["regions"].items():
-        if code == "US":
-            rec_local = psychological_round(base_usd, "USD")
-            rec_usd = rec_local
-            discount_pct = 0.0
-        else:
-            # Indeks daya beli gabungan berbobot
-            composite_index = (
-                (r["ppp_index"] * w_ppp) +
-                (r["income_index"] * w_inc) +
-                (r["cost_living"] * w_cos) +
-                ((1.0 - min(r["inflation"], 0.5)) * w_inf)
-            )
-            adjusted_usd = base_usd * composite_index
-            raw_local = adjusted_usd * r["rate_usd"]
-            rec_local = psychological_round(raw_local, r["currency"])
-            rec_usd = rec_local / r["rate_usd"]
-            discount_pct = ((rec_usd - base_usd) / base_usd) * 100
+    # Kelompokkan tampilan berdasarkan benua
+    ordered_continents = ["Asia", "Amerika", "Eropa", "Timur Tengah"] if selected_cont == "Semua Benua" else [selected_cont]
 
-        # Estimasi harga standar Steam proporsional
-        steam_ratio = r["steam_current"] / 29.99
-        steam_ref = psychological_round(base_usd * steam_ratio, r["currency"])
+    for cont_name in ordered_continents:
+        cont_discounts = []
+        for code, r in econ_data["regions"].items():
+            if r.get("continent") != cont_name:
+                continue
 
-        rec_str = format_currency(rec_local, r["currency"], r["symbol"])
-        steam_str = format_currency(steam_ref, r["currency"], r["symbol"])
-        print(f"{r['name']} ({code}){'':<{12-len(r['name'])}} {rec_str:<18} ${rec_usd:<11.2f} {discount_pct:>+6.1f}%     {steam_str:<18}")
+            if code == "US":
+                rec_local = psychological_round(base_usd, "USD")
+                rec_usd = rec_local
+                discount_pct = 0.0
+            else:
+                composite_index = (
+                    (r["ppp_index"] * w_ppp) +
+                    (r["income_index"] * w_inc) +
+                    (r["cost_living"] * w_cos) +
+                    ((1.0 - min(r["inflation"], 0.5)) * w_inf)
+                )
+                adjusted_usd = base_usd * composite_index
+                raw_local = adjusted_usd * r["rate_usd"]
+                rec_local = psychological_round(raw_local, r["currency"])
+                rec_usd = rec_local / r["rate_usd"]
+                discount_pct = ((rec_usd - base_usd) / base_usd) * 100
 
-        results.append({
-            "region_code": code,
-            "region_name": r["name"],
-            "currency": r["currency"],
-            "recommended_local": rec_local,
-            "recommended_usd": round(rec_usd, 2),
-            "discount_percent": round(discount_pct, 2)
-        })
+            cont_discounts.append(discount_pct)
+            steam_ratio = r["steam_current"] / 29.99
+            steam_ref = psychological_round(base_usd * steam_ratio, r["currency"])
 
-    print("=" * 98)
+            region_label = f"{r['name']} ({code})"
+            rec_str = format_currency(rec_local, r["currency"], r["symbol"])
+            steam_str = format_currency(steam_ref, r["currency"], r["symbol"])
+            print(f"{region_label:<24} {cont_name:<14} {rec_str:<18} ${rec_usd:<11.2f} {discount_pct:>+6.1f}%     {steam_str:<18}")
 
-    # Simpan ke riwayat
+            results.append({
+                "region_code": code,
+                "region_name": r["name"],
+                "continent": cont_name,
+                "currency": r["currency"],
+                "recommended_local": rec_local,
+                "recommended_usd": round(rec_usd, 2),
+                "discount_percent": round(discount_pct, 2)
+            })
+
+        if cont_discounts and selected_cont == "Semua Benua":
+            avg_disc = sum(cont_discounts) / len(cont_discounts)
+            print(f"   >> Rata-rata penyesuaian harga benua {cont_name}: {avg_disc:+.1f}%")
+            print("-" * 112)
+
+    print("=" * 112)
+
     history = load_json(DB_HISTORY_FILE, [])
     record = {
         "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "user": current_user["username"],
         "game_title": game_title,
         "base_usd": base_usd,
+        "continent_filter": selected_cont,
         "recommendations": results
     }
     history.append(record)
@@ -302,7 +478,10 @@ def calculate_regional_pricing(current_user: dict):
         safe_name = "".join(c if c.isalnum() else "_" for c in game_title)
         csv_filename = f"regioval_{safe_name}_{int(time.time())}.csv"
         with open(csv_filename, 'w', newline='', encoding='utf-8') as f:
-            writer = csv.DictWriter(f, fieldnames=["region_code", "region_name", "currency", "recommended_local", "recommended_usd", "discount_percent"])
+            writer = csv.DictWriter(
+                f,
+                fieldnames=["region_code", "region_name", "continent", "currency", "recommended_local", "recommended_usd", "discount_percent"]
+            )
             writer.writeheader()
             writer.writerows(results)
         print(f"[+] Berhasil diekspor ke: {csv_filename}")
@@ -313,7 +492,12 @@ def calculate_regional_pricing(current_user: dict):
 def elasticity_simulation():
     econ_data = load_json(DB_ECONOMY_CACHE, DEFAULT_ECONOMY_DATA)
     print("\n--- SIMULASI ELASTISITAS PERMINTAAN REGIONAL ---")
-    code = input("Pilih Kode Region (ID / BR / TR / IN / AR): ").strip().upper()
+    print("Daftar Kode Region Tersedia:")
+    for code, r in econ_data["regions"].items():
+        if code != "US":
+            print(f"  - {code} : {r['name']} [{r.get('continent')}] ({r['currency']})")
+
+    code = input("\nMasukkan Kode Region (mis. ID / JP / BR / DE / TR): ").strip().upper()
     if code not in econ_data["regions"] or code == "US":
         print("[!] Kode region tidak valid.")
         return
@@ -327,7 +511,6 @@ def elasticity_simulation():
         print("[!] Input angka tidak valid.")
         return
 
-    # Koefisien elastisitas harga (pasar sensitif harga memiliki PED sekitar -1.3 s/d -1.8)
     ped = -1.45
     pct_price_change = (new_price - current_price) / current_price
     pct_demand_change = ped * pct_price_change
@@ -337,14 +520,14 @@ def elasticity_simulation():
     new_rev = new_price * projected_units
     rev_diff_pct = ((new_rev - old_rev) / old_rev) * 100 if old_rev > 0 else 0
 
-    print("\n" + "-" * 60)
-    print(f"HASIL SIMULASI ELASTISITAS - {reg['name'].upper()} (PED = {ped})")
-    print("-" * 60)
+    print("\n" + "-" * 65)
+    print(f"HASIL SIMULASI ELASTISITAS - {reg['name'].upper()} [{reg.get('continent')}] (PED = {ped})")
+    print("-" * 65)
     print(f"Perubahan Harga     : {pct_price_change*100:+.1f}%")
     print(f"Proyeksi Permintaan : {pct_demand_change*100:+.1f}% ({base_units:,} -> {projected_units:,} unit)")
     print(f"Pendapatan Awal     : {format_currency(old_rev, reg['currency'], reg['symbol'])}")
     print(f"Proyeksi Pendapatan : {format_currency(new_rev, reg['currency'], reg['symbol'])} ({rev_diff_pct:+.1f}%)")
-    print("-" * 60)
+    print("-" * 65)
 
 def view_history(current_user: dict):
     history = load_json(DB_HISTORY_FILE, [])
@@ -354,26 +537,30 @@ def view_history(current_user: dict):
         print("Belum ada riwayat perhitungan.")
         return
     for idx, item in enumerate(user_hist, 1):
-        print(f"{idx}. [{item['timestamp']}] {item['game_title']} (Base: ${item['base_usd']:.2f} USD)")
-        id_rec = next((r for r in item["recommendations"] if r["region_code"] == "ID"), None)
-        if id_rec:
-            print(f"   -> Indonesia: Rp{int(id_rec['recommended_local']):,}".replace(",", ".") + f" ({id_rec['discount_percent']:+.1f}%)")
+        filter_info = item.get("continent_filter", "Semua Benua")
+        print(f"{idx}. [{item['timestamp']}] {item['game_title']} (Base: ${item['base_usd']:.2f} USD | Filter: {filter_info})")
+        sample_recs = item["recommendations"][:3]
+        summary_str = ", ".join(
+            f"{r['region_code']}: {r['currency']} {r['recommended_local']:,.0f} ({r['discount_percent']:+.1f}%)"
+            for r in sample_recs
+        )
+        print(f"   -> Contoh hasil: {summary_str}")
 
 # ==============================================================================
 # LOOP MENU UTAMA (CLI)
 # ==============================================================================
 def dashboard_cli(user: dict):
     while True:
-        print("\n" + "=" * 55)
-        print(f" REGIOVAL CLI ENGINE | User: {user['username']}")
-        print("=" * 55)
-        print("1. Hitung Rekomendasi Harga Regional (Kalkulator)")
+        print("\n" + "=" * 58)
+        print(f" REGIOVAL CLI ENGINE (12 REGIONS) | User: {user['username']}")
+        print("=" * 58)
+        print("1. Hitung Rekomendasi Harga Regional (Filter Benua)")
         print("2. Simulasi Elastisitas Harga & Pendapatan")
-        print("3. Lihat Indikator Ekonomi & Kurs Regional")
-        print("4. Sinkronisasi Kurs Mata Uang Live (API)")
+        print("3. Lihat Indikator Ekonomi & Kurs (Filter Benua)")
+        print("4. Sinkronisasi Kurs & Data World Bank Live (API)")
         print("5. Lihat Riwayat Perhitungan")
         print("0. Logout")
-        print("-" * 55)
+        print("-" * 58)
 
         choice = input("Pilih menu [0-5]: ").strip()
         if choice == "1":
@@ -383,7 +570,7 @@ def dashboard_cli(user: dict):
         elif choice == "3":
             view_economy_indicators()
         elif choice == "4":
-            sync_exchange_rates()
+            sync_economy_data()
         elif choice == "5":
             view_history(user)
         elif choice == "0":
@@ -393,16 +580,15 @@ def dashboard_cli(user: dict):
             print("[!] Pilihan tidak tersedia.")
 
 def main():
-    # Inisialisasi file cache jika belum ada
     load_json(DB_ECONOMY_CACHE, DEFAULT_ECONOMY_DATA)
     while True:
-        print("\n" + "=" * 45)
+        print("\n" + "=" * 48)
         print(" REGIOVAL - DYNAMIC REGIONAL PRICING (CLI)")
-        print("=" * 45)
+        print("=" * 48)
         print("1. Masuk (Login)")
         print("2. Daftar Akun Baru (Register)")
         print("0. Keluar Aplikasi")
-        print("-" * 45)
+        print("-" * 48)
 
         choice = input("Pilih opsi [0-2]: ").strip()
         if choice == "1":
