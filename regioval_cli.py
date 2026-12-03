@@ -1,3 +1,5 @@
+print("Regioval Beginning")
+
 import os
 import sys
 import json
