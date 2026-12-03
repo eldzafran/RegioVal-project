@@ -1,0 +1,150 @@
+{
+  "last_updated": "2026-12-03 18:10:35 (Live API)",
+  "source": "Open Exchange Rates API + World Bank Open Data API",
+  "regions": {
+    "ID": {
+      "name": "Indonesia",
+      "continent": "Asia",
+      "currency": "IDR",
+      "symbol": "Rp",
+      "rate_usd": 18428.994166,
+      "ppp_index": 0.6,
+      "income_index": 0.55,
+      "cost_living": 0.58,
+      "inflation": 0.028,
+      "steam_current": 399000
+    },
+    "JP": {
+      "name": "Jepang",
+      "continent": "Asia",
+      "currency": "JPY",
+      "symbol": "¥",
+      "rate_usd": 160.864648,
+      "ppp_index": 0.85,
+      "income_index": 0.88,
+      "cost_living": 0.86,
+      "inflation": 0.024,
+      "steam_current": 3400
+    },
+    "KR": {
+      "name": "Korea Selatan",
+      "continent": "Asia",
+      "currency": "KRW",
+      "symbol": "₩",
+      "rate_usd": 1326.769574,
+      "ppp_index": 0.82,
+      "income_index": 0.86,
+      "cost_living": 0.84,
+      "inflation": 0.023,
+      "steam_current": 32000
+    },
+    "CN": {
+      "name": "Tiongkok",
+      "continent": "Asia",
+      "currency": "CNY",
+      "symbol": "¥",
+      "rate_usd": 6.674984,
+      "ppp_index": 0.66,
+      "income_index": 0.64,
+      "cost_living": 0.65,
+      "inflation": 0.006,
+      "steam_current": 108.0
+    },
+    "IN": {
+      "name": "India",
+      "continent": "Asia",
+      "currency": "INR",
+      "symbol": "₹",
+      "rate_usd": 93.08069,
+      "ppp_index": 0.48,
+      "income_index": 0.42,
+      "cost_living": 0.45,
+      "inflation": 0.048,
+      "steam_current": 1300
+    },
+    "PH": {
+      "name": "Filipina",
+      "continent": "Asia",
+      "currency": "PHP",
+      "symbol": "₱",
+      "rate_usd": 63.979669,
+      "ppp_index": 0.56,
+      "income_index": 0.51,
+      "cost_living": 0.54,
+      "inflation": 0.032,
+      "steam_current": 910.0
+    },
+    "US": {
+      "name": "Amerika Serikat",
+      "continent": "Amerika",
+      "currency": "USD",
+      "symbol": "$",
+      "rate_usd": 1.0,
+      "ppp_index": 1.0,
+      "income_index": 1.0,
+      "cost_living": 1.0,
+      "inflation": 0.025,
+      "steam_current": 29.99
+    },
+    "BR": {
+      "name": "Brasil",
+      "continent": "Amerika",
+      "currency": "BRL",
+      "symbol": "R$",
+      "rate_usd": 5.589458,
+      "ppp_index": 0.68,
+      "income_index": 0.62,
+      "cost_living": 0.65,
+      "inflation": 0.042,
+      "steam_current": 88.99
+    },
+    "AR": {
+      "name": "Argentina",
+      "continent": "Amerika",
+      "currency": "ARS",
+      "symbol": "ARS ",
+      "rate_usd": 1617.5855,
+      "ppp_index": 0.57,
+      "income_index": 0.5,
+      "cost_living": 0.54,
+      "inflation": 0.31,
+      "steam_current": 14990
+    },
+    "DE": {
+      "name": "Jerman (Zona Euro)",
+      "continent": "Eropa",
+      "currency": "EUR",
+      "symbol": "€",
+      "rate_usd": 0.921906,
+      "ppp_index": 0.96,
+      "income_index": 0.95,
+      "cost_living": 0.96,
+      "inflation": 0.021,
+      "steam_current": 28.99
+    },
+    "GB": {
+      "name": "Inggris",
+      "continent": "Eropa",
+      "currency": "GBP",
+      "symbol": "£",
+      "rate_usd": 0.768346,
+      "ppp_index": 0.97,
+      "income_index": 0.94,
+      "cost_living": 0.96,
+      "inflation": 0.023,
+      "steam_current": 24.99
+    },
+    "TR": {
+      "name": "Turki",
+      "continent": "Timur Tengah",
+      "currency": "TRY",
+      "symbol": "₺",
+      "rate_usd": 50.895622,
+      "ppp_index": 0.61,
+      "income_index": 0.54,
+      "cost_living": 0.58,
+      "inflation": 0.284,
+      "steam_current": 290.0
+    }
+  }
+}
