@@ -1,0 +1,11 @@
+regioval_*.csv
+__pycache__/
+*.pyc
+.vscode/
+venv/
+.venv/
+
+d3_indikator_ekonomi.json
+d4_riwayat_rekomendasi.json
+d5_log_aktivitas.json
+d1_pengguna.json
