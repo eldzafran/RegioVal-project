@@ -7,7 +7,7 @@ from config import (
     backup_json, list_backups, restore_json, log_activity, view_activity_log
 )
 from auth import (
-    register_cli, login_cli, sync_economy_data, view_economy_indicators
+    register_cli, login_cli, sync_economy_data, view_economy_indicators, account_menu
 )
 from pricing import calculate_regional_pricing
 
@@ -254,6 +254,7 @@ def dashboard_cli(user: dict):
         print("6. Backup & Restore Data")
         print("7. Hapus Riwayat Perhitungan Saya")
         print("8. Lihat Log Aktivitas Saya")
+        print("9. Pengaturan Akun")
         print("0. Logout")
         print("-" * 58)
 
@@ -274,6 +275,9 @@ def dashboard_cli(user: dict):
             delete_history_menu(user)
         elif choice == "8":
             show_activity_log(user)
+        elif choice == "9":
+            if account_menu(user):   # True = akun dihapus, langsung logout
+                break
         elif choice == "0":
             log_activity(user["username"], "logout", "Logout dari sesi")
             print("[*] Berhasil logout.")
