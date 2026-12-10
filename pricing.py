@@ -2,6 +2,7 @@ import csv
 import time
 from datetime import datetime
 
+from auth import check_stale_data
 from config import (
     DB_ECONOMY_CACHE, DB_HISTORY_FILE, DEFAULT_ECONOMY_DATA,
     load_json, save_json, format_currency, psychological_round,
@@ -14,6 +15,7 @@ from config import (
 def calculate_regional_pricing(current_user: dict):
     econ_data = load_json(DB_ECONOMY_CACHE, DEFAULT_ECONOMY_DATA)
     print("\n--- KALKULATOR HARGA REGIONAL MULTI-VARIABEL ---")
+    check_stale_data(econ_data)
     game_title = input("Nama Judul Game        : ").strip() or "Untitled Game"
     is_valid, base_usd = validate_number(
         input("Harga Dasar USD (mis. 29.99): ").strip(), min_val=0.01
@@ -113,4 +115,3 @@ def calculate_regional_pricing(current_user: dict):
             writer.writeheader()
             writer.writerows(results)
         print(f"[+] Berhasil diekspor ke: {csv_filename}")
-        

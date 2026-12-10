@@ -9,7 +9,8 @@ from datetime import datetime
 from config import (
     DB_USERS_FILE, DB_HISTORY_FILE, DB_ECONOMY_CACHE, ISO3_MAP, DEFAULT_ECONOMY_DATA,
     generate_salt, hash_password, verify_password,
-    load_json, save_json, select_continent_filter
+    load_json, save_json, select_continent_filter,
+    backup_json, log_activity
 )
 
 # ==============================================================================
@@ -64,7 +65,7 @@ def register_cli():
         print("[!] Format email tidak valid (contoh: nama@domain.com).")
         return
 
-    # getpass: ketikan tidak ditampilkan di layar
+    # read_password: tiap karakter ditampilkan sebagai *
     password = read_password("Password (min. 6 karakter): ").strip()
     if len(password) < 6:
         print("[!] Password minimal 6 karakter.")
@@ -104,6 +105,7 @@ def login_cli():
         for u in users:
             cocok_akun = u["username"] == identifier or u["email"] == identifier.lower()
             if cocok_akun and verify_password(password, u["password_hash"], u.get("salt")):
+                log_activity(u["username"], "login", "Login berhasil")
                 print(f"\n[+] Selamat datang, {u['username']}!")
                 time.sleep(0.8)
                 return u
@@ -151,6 +153,7 @@ def change_password(user: dict):
     save_json(DB_USERS_FILE, users)
     user["password_hash"] = new_hash  # sinkronkan data sesi yang sedang aktif
     user["salt"] = new_salt
+    log_activity(user["username"], "ganti_password", "Password diganti")
     print("[+] Password berhasil diganti.")
 
 def delete_account(user: dict) -> bool:
@@ -172,6 +175,8 @@ def delete_account(user: dict) -> bool:
     if len(remaining) == len(users):
         print("[!] Akun tidak ditemukan di database.")
         return False
+    backup_json(DB_USERS_FILE)      # simpan cadangan dulu sebelum menghapus
+    backup_json(DB_HISTORY_FILE)
     save_json(DB_USERS_FILE, remaining)
 
     # Hapus juga riwayat milik user ini agar tidak jadi data yatim (orphan)
@@ -179,6 +184,7 @@ def delete_account(user: dict) -> bool:
     history = [h for h in history if h.get("user") != user["username"]]
     save_json(DB_HISTORY_FILE, history)
 
+    log_activity(user["username"], "hapus_akun", "Akun dihapus")
     print("[+] Akun berhasil dihapus. Kamu akan dikeluarkan dari sesi ini.")
     return True
 
