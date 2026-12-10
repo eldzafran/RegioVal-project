@@ -1,11 +1,23 @@
-regioval_*.csv
+# Python
 __pycache__/
 *.pyc
-.vscode/
-venv/
-.venv/
 
-d3_indikator_ekonomi.json
+# Data lokal pengguna (berisi hash password & log pribadi)
+d1_pengguna.json
 d4_riwayat_rekomendasi.json
 d5_log_aktivitas.json
-d1_pengguna.json
+
+# Cache kurs (berubah tiap sinkronisasi, bikin konflik merge)
+d3_indikator_ekonomi.json
+
+# Backup & hasil ekspor
+backups/
+regioval_*.csv
+
+# Editor
+.vscode/
+.idea/
+
+# Virtual environment
+venv/
+.venv/
