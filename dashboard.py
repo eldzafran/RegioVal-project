@@ -258,7 +258,7 @@ def dashboard_cli(user: dict):
         print("0. Logout")
         print("-" * 58)
 
-        choice = input("Pilih menu [0-8]: ").strip()
+        choice = input("Pilih menu [0-9]: ").strip()
         if choice == "1":
             calculate_regional_pricing(user)
         elif choice == "2":
