@@ -170,7 +170,6 @@ def dashboard_cli(user: dict):
         print("6. Backup & Restore Data")
         print("7. Hapus Riwayat Perhitungan Saya")
         print("8. Lihat Log Aktivitas Saya")
-        print("8. Lihat Log Aktivitas Saya")
         print("9. Pengaturan Akun")
         print("0. Logout")
         print("-" * 58)
