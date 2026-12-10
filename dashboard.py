@@ -1,8 +1,9 @@
+import math
 import sys
 
 from config import (
     DB_USERS_FILE, DB_ECONOMY_CACHE, DB_HISTORY_FILE, DEFAULT_ECONOMY_DATA,
-    load_json, save_json, format_currency, validate_number,
+    load_json, save_json, format_currency, psychological_round, validate_number,
     backup_json, list_backups, restore_json, log_activity, view_activity_log
 )
 from auth import (
@@ -13,6 +14,23 @@ from pricing import calculate_regional_pricing
 # ==============================================================================
 # MODUL 4: SIMULASI ELASTISITAS HARGA & RIWAYAT
 # ==============================================================================
+def _project_sales(price: float, current_price: float, base_units: int, ped: float):
+    price_change = (price - current_price) / current_price
+    demand_change = ped * price_change
+    projected_units = max(0, int(round(base_units * (1 + demand_change))))
+    return price_change, demand_change, projected_units, price * projected_units
+
+
+def _read_simulation_number(prompt: str, min_val: float, max_val=None, allow_float: bool = True):
+    raw_value = input(prompt).strip()
+    is_valid, value = validate_number(
+        raw_value, min_val=min_val, max_val=max_val, allow_float=allow_float
+    )
+    if not is_valid or not math.isfinite(value):
+        return None
+    return value
+
+
 def elasticity_simulation():
     econ_data = load_json(DB_ECONOMY_CACHE, DEFAULT_ECONOMY_DATA)
     print("\n--- SIMULASI ELASTISITAS PERMINTAAN REGIONAL ---")
@@ -27,31 +45,97 @@ def elasticity_simulation():
         return
 
     reg = econ_data["regions"][code]
-    try:
-        current_price = float(input(f"Harga saat ini ({reg['currency']}): ").strip())
-        new_price = float(input(f"Harga simulasi baru ({reg['currency']}): ").strip())
-        base_units = int(input("Estimasi unit terjual per bulan saat ini: ").strip())
-    except ValueError:
-        print("[!] Input angka tidak valid.")
+    current_price = _read_simulation_number(
+        f"Harga saat ini ({reg['currency']}, harus > 0): ", min_val=0
+    )
+    new_price = _read_simulation_number(
+        f"Harga simulasi baru ({reg['currency']}, harus > 0): ", min_val=0
+    )
+    base_units = _read_simulation_number(
+        "Estimasi unit terjual per bulan saat ini (bilangan bulat positif): ",
+        min_val=1,
+        allow_float=False,
+    )
+    print("\nPED menjelaskan seberapa besar jumlah pembeli diperkirakan berubah saat harga berubah.")
+    print("Contoh: PED -1.45 berarti harga naik 1% diperkirakan membuat unit terjual turun 1.45%.")
+    ped_input = input("Masukkan PED negatif (Enter untuk -1.45; rentang -10 sampai -0.01): ").strip()
+    if not ped_input:
+        ped = -1.45
+    else:
+        is_valid, ped = validate_number(ped_input, min_val=-10, max_val=-0.01)
+        if not is_valid or not math.isfinite(ped):
+            ped = None
+
+    if (
+        current_price is None or current_price <= 0
+        or new_price is None or new_price <= 0
+        or base_units is None or ped is None
+    ):
+        print("[!] Input tidak valid. Harga harus positif, unit harus bilangan bulat positif, dan PED harus negatif (-10 sampai -0.01).")
         return
 
-    ped = -1.45
-    pct_price_change = (new_price - current_price) / current_price
-    pct_demand_change = ped * pct_price_change
-    projected_units = max(0, int(round(base_units * (1 + pct_demand_change))))
-
+    pct_price_change, pct_demand_change, projected_units, new_rev = _project_sales(
+        new_price, current_price, base_units, ped
+    )
     old_rev = current_price * base_units
-    new_rev = new_price * projected_units
-    rev_diff_pct = ((new_rev - old_rev) / old_rev) * 100 if old_rev > 0 else 0
+    rev_diff_pct = ((new_rev - old_rev) / old_rev) * 100
+
+    theoretical_optimal_price = current_price * (ped - 1) / (2 * ped)
+    optimal_price = psychological_round(theoretical_optimal_price, reg["currency"])
+    _, _, optimal_units, optimal_revenue = _project_sales(
+        optimal_price, current_price, base_units, ped
+    )
 
     print("\n" + "-" * 65)
-    print(f"HASIL SIMULASI ELASTISITAS - {reg['name'].upper()} [{reg.get('continent')}] (PED = {ped})")
+    print(f"HASIL SIMULASI HARGA - {reg['name'].upper()} [{reg.get('continent')}] (PED = {ped})")
     print("-" * 65)
     print(f"Perubahan Harga     : {pct_price_change*100:+.1f}%")
-    print(f"Proyeksi Permintaan : {pct_demand_change*100:+.1f}% ({base_units:,} -> {projected_units:,} unit)")
-    print(f"Pendapatan Awal     : {format_currency(old_rev, reg['currency'], reg['symbol'])}")
-    print(f"Proyeksi Pendapatan : {format_currency(new_rev, reg['currency'], reg['symbol'])} ({rev_diff_pct:+.1f}%)")
+    print(f"Perkiraan perubahan unit: {pct_demand_change*100:+.1f}% ({base_units:,} -> {projected_units:,} unit)")
+    print(f"Pendapatan saat ini : {format_currency(old_rev, reg['currency'], reg['symbol'])}")
+    print(f"Pendapatan simulasi : {format_currency(new_rev, reg['currency'], reg['symbol'])} ({rev_diff_pct:+.1f}%)")
+    print(f"Saran harga untuk pendapatan tertinggi: {format_currency(optimal_price, reg['currency'], reg['symbol'])}")
+    print(f"Perkiraan pada saran: {optimal_units:,} unit | {format_currency(optimal_revenue, reg['currency'], reg['symbol'])}")
     print("-" * 65)
+
+    scenarios = [
+        ("Harga saat ini", current_price),
+        ("Harga simulasi", new_price),
+        ("Saran harga", optimal_price),
+    ]
+    for label, multiplier in (
+        ("Harga turun 20%", 0.8),
+        ("Harga turun 10%", 0.9),
+        ("Harga naik 10%", 1.1),
+        ("Harga naik 20%", 1.2),
+    ):
+        scenarios.append((label, psychological_round(current_price * multiplier, reg["currency"])))
+
+    unique_scenarios = []
+    seen_prices = set()
+    for label, price in scenarios:
+        price_key = round(price, 2)
+        if price_key not in seen_prices:
+            seen_prices.add(price_key)
+            unique_scenarios.append((label, price))
+
+    scenario_results = []
+    for label, price in unique_scenarios:
+        _, _, units, revenue = _project_sales(price, current_price, base_units, ped)
+        scenario_results.append((label, price, units, revenue))
+
+    max_revenue = max(result[3] for result in scenario_results)
+    print("\nPERBANDINGAN PERKIRAAN PENDAPATAN")
+    print("Bar # yang lebih panjang berarti pendapatan lebih besar; <- tertinggi menandai skenario terbaik.")
+    print("Semua angka merupakan perkiraan berdasarkan PED, bukan jaminan penjualan.")
+    for label, price, units, revenue in scenario_results:
+        bar_length = round(revenue / max_revenue * 30) if max_revenue else 0
+        bar = "#" * bar_length or "-"
+        best_marker = " <- tertinggi" if revenue == max_revenue else ""
+        print(
+            f"{label:<14} {format_currency(price, reg['currency'], reg['symbol']):>14} | "
+            f"{units:>8,} unit | {format_currency(revenue, reg['currency'], reg['symbol']):>16} {bar}{best_marker}"
+        )
+
 
 def view_history(current_user: dict):
     history = load_json(DB_HISTORY_FILE, [])
@@ -160,10 +244,10 @@ def show_activity_log(user: dict):
 def dashboard_cli(user: dict):
     while True:
         print("\n" + "=" * 58)
-        print(f" REGIOVAL CLI ENGINE (12 REGIONS) | User: {user['username']}")
+        print(f" REGIOVAL CLI ENGINE ({len(DEFAULT_ECONOMY_DATA['regions'])} REGIONS) | User: {user['username']}")
         print("=" * 58)
         print("1. Hitung Rekomendasi Harga Regional (Filter Benua)")
-        print("2. Simulasi Elastisitas Harga & Pendapatan")
+        print("2. Simulasi Elastisitas, Saran Harga & Grafik Skenario")
         print("3. Lihat Indikator Ekonomi & Kurs (Filter Benua)")
         print("4. Sinkronisasi Kurs & Data World Bank Live (API)")
         print("5. Lihat Riwayat Perhitungan")

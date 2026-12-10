@@ -77,7 +77,7 @@ def fetch_json_api(url: str, timeout: int = 10):
         return json.loads(resp.read().decode('utf-8'))
 
 def fetch_world_bank_indicator(indicator_code: str) -> dict:
-    """Mengambil nilai non-null terbaru dari World Bank API untuk 12 negara."""
+    """Mengambil nilai non-null terbaru dari World Bank API untuk negara yang terdaftar."""
     countries = ";".join(ISO3_MAP.values())
     url = f"https://api.worldbank.org/v2/country/{countries}/indicator/{indicator_code}?format=json&mrnev=1&per_page=50"
     data = fetch_json_api(url)
@@ -91,7 +91,8 @@ def fetch_world_bank_indicator(indicator_code: str) -> dict:
     return results
 
 def sync_economy_data():
-    print("\n[*] Memulai sinkronisasi data live untuk 12 negara dari API publik...")
+    country_count = len(ISO3_MAP)
+    print(f"\n[*] Memulai sinkronisasi data live untuk {country_count} negara dari API publik...")
     econ_data = load_json(DB_ECONOMY_CACHE, DEFAULT_ECONOMY_DATA)
     success_fx = False
     success_wb = False
@@ -107,7 +108,7 @@ def sync_economy_data():
                 if curr in rates:
                     reg["rate_usd"] = float(rates[curr])
             success_fx = True
-            print("    [+] Kurs 12 mata uang berhasil diperbarui.")
+            print(f"    [+] Kurs {country_count} mata uang berhasil diperbarui.")
     except Exception as e:
         print(f"    [!] Gagal mengambil kurs live ({e}).")
 
