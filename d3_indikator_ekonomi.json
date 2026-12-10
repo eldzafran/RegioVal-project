@@ -74,6 +74,30 @@
       "inflation": 0.032,
       "steam_current": 910.0
     },
+    "VN": {
+      "name": "Vietnam",
+      "continent": "Asia",
+      "currency": "VND",
+      "symbol": "₫",
+      "rate_usd": 25400.0,
+      "ppp_index": 0.46,
+      "income_index": 0.38,
+      "cost_living": 0.42,
+      "inflation": 0.033,
+      "steam_current": 300000
+    },
+    "TH": {
+      "name": "Thailand",
+      "continent": "Asia",
+      "currency": "THB",
+      "symbol": "฿",
+      "rate_usd": 34.5,
+      "ppp_index": 0.58,
+      "income_index": 0.52,
+      "cost_living": 0.55,
+      "inflation": 0.012,
+      "steam_current": 999.0
+    },
     "US": {
       "name": "Amerika Serikat",
       "continent": "Amerika",
@@ -109,6 +133,18 @@
       "cost_living": 0.54,
       "inflation": 0.31,
       "steam_current": 14990
+    },
+    "MX": {
+      "name": "Meksiko",
+      "continent": "Amerika",
+      "currency": "MXN",
+      "symbol": "$",
+      "rate_usd": 20.1,
+      "ppp_index": 0.62,
+      "income_index": 0.58,
+      "cost_living": 0.6,
+      "inflation": 0.045,
+      "steam_current": 599.0
     },
     "DE": {
       "name": "Jerman (Zona Euro)",

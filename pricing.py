@@ -5,7 +5,7 @@ from datetime import datetime
 from config import (
     DB_ECONOMY_CACHE, DB_HISTORY_FILE, DEFAULT_ECONOMY_DATA,
     load_json, save_json, format_currency, psychological_round,
-    select_continent_filter
+    select_continent_filter, validate_number, log_activity
 )
 
 # ==============================================================================
@@ -15,11 +15,10 @@ def calculate_regional_pricing(current_user: dict):
     econ_data = load_json(DB_ECONOMY_CACHE, DEFAULT_ECONOMY_DATA)
     print("\n--- KALKULATOR HARGA REGIONAL MULTI-VARIABEL ---")
     game_title = input("Nama Judul Game        : ").strip() or "Untitled Game"
-    try:
-        base_usd = float(input("Harga Dasar USD (mis. 29.99): ").strip())
-        if base_usd <= 0:
-            raise ValueError
-    except ValueError:
+    is_valid, base_usd = validate_number(
+        input("Harga Dasar USD (mis. 29.99): ").strip(), min_val=0.01
+    )
+    if not is_valid:
         print("[!] Harga USD harus berupa angka positif.")
         return
 
@@ -96,6 +95,10 @@ def calculate_regional_pricing(current_user: dict):
     }
     history.append(record)
     save_json(DB_HISTORY_FILE, history)
+    log_activity(
+        current_user["username"], "hitung_harga",
+        f"{game_title} | base ${base_usd:.2f} | filter {selected_cont}"
+    )
     print("[+] Hasil perhitungan otomatis tersimpan ke riwayat (d4_riwayat_rekomendasi.json).")
 
     export_opt = input("Ekspor hasil ini ke file CSV sekarang? (y/n): ").strip().lower()

@@ -1,8 +1,9 @@
 import sys
 
 from config import (
-    DB_ECONOMY_CACHE, DB_HISTORY_FILE, DEFAULT_ECONOMY_DATA,
-    load_json, format_currency
+    DB_USERS_FILE, DB_ECONOMY_CACHE, DB_HISTORY_FILE, DEFAULT_ECONOMY_DATA,
+    load_json, save_json, format_currency, validate_number,
+    backup_json, list_backups, restore_json, log_activity, view_activity_log
 )
 from auth import (
     register_cli, login_cli, sync_economy_data, view_economy_indicators
@@ -70,6 +71,90 @@ def view_history(current_user: dict):
         print(f"   -> Contoh hasil: {summary_str}")
 
 # ==============================================================================
+# MODUL 5: BACKUP / RESTORE & LOG AKTIVITAS
+# ==============================================================================
+_BACKUP_TARGETS = {
+    "users": DB_USERS_FILE,
+    "economy": DB_ECONOMY_CACHE,
+    "history": DB_HISTORY_FILE,
+}
+
+def backup_restore_menu(user: dict):
+    print("\n--- BACKUP & RESTORE DATA ---")
+    print("1. Backup semua data sekarang")
+    print("2. Restore data dari backup")
+    print("0. Kembali")
+    choice = input("Pilih [0-2]: ").strip()
+
+    if choice == "1":
+        for fp in _BACKUP_TARGETS.values():
+            path = backup_json(fp)
+            if path:
+                print(f"[+] Backup berhasil : {path}")
+            else:
+                print(f"[!] Dilewati (file {fp} belum ada).")
+        log_activity(user["username"], "backup_data", "Backup seluruh data (users, economy, history)")
+
+    elif choice == "2":
+        print("File yang tersedia untuk direstore: users / economy / history")
+        target = input("Pilih file (users/economy/history): ").strip().lower()
+        filepath = _BACKUP_TARGETS.get(target)
+        if not filepath:
+            print("[!] Pilihan tidak valid.")
+            return
+        backups = list_backups(filepath)
+        if not backups:
+            print("[!] Belum ada backup untuk file ini.")
+            return
+        print("Daftar backup tersedia (terbaru di atas):")
+        for i, b in enumerate(backups, 1):
+            print(f"  {i}. {b}")
+        is_valid, idx = validate_number(input("Pilih nomor backup: ").strip(), min_val=1, max_val=len(backups), allow_float=False)
+        if not is_valid:
+            print("[!] Pilihan tidak valid.")
+            return
+        chosen = backups[int(idx) - 1]
+        if restore_json(filepath, chosen):
+            print(f"[+] Restore berhasil dari {chosen}.")
+            log_activity(user["username"], "restore_data", f"Restore {filepath} dari {chosen}")
+        else:
+            print("[!] Restore gagal.")
+    elif choice == "0":
+        return
+    else:
+        print("[!] Pilihan tidak tersedia.")
+
+def delete_history_menu(user: dict):
+    history = load_json(DB_HISTORY_FILE, [])
+    user_hist = [h for h in history if h.get("user") == user["username"]]
+    if not user_hist:
+        print("\n[!] Tidak ada riwayat perhitungan untuk dihapus.")
+        return
+
+    print(f"\n[!] Anda akan menghapus {len(user_hist)} entri riwayat perhitungan milik '{user['username']}'.")
+    confirm = input("Yakin ingin menghapus? Backup otomatis akan dibuat (y/n): ").strip().lower()
+    if confirm != "y":
+        print("[*] Dibatalkan.")
+        return
+
+    backup_json(DB_HISTORY_FILE)  # safety net sebelum menghapus
+    remaining = [h for h in history if h.get("user") != user["username"]]
+    save_json(DB_HISTORY_FILE, remaining)
+    removed = len(history) - len(remaining)
+    log_activity(user["username"], "hapus_data", f"Menghapus {removed} entri riwayat perhitungan")
+    print(f"[+] {removed} entri riwayat berhasil dihapus (backup tersimpan di folder 'backups/').")
+
+def show_activity_log(user: dict):
+    print("\n--- LOG AKTIVITAS SAYA ---")
+    logs = view_activity_log(username=user["username"], limit=20)
+    if not logs:
+        print("Belum ada aktivitas tercatat.")
+        return
+    for l in logs:
+        detail = f" - {l['detail']}" if l.get("detail") else ""
+        print(f"[{l['timestamp']}] {l['action']}{detail}")
+
+# ==============================================================================
 # LOOP MENU UTAMA (CLI)
 # ==============================================================================
 def dashboard_cli(user: dict):
@@ -82,10 +167,13 @@ def dashboard_cli(user: dict):
         print("3. Lihat Indikator Ekonomi & Kurs (Filter Benua)")
         print("4. Sinkronisasi Kurs & Data World Bank Live (API)")
         print("5. Lihat Riwayat Perhitungan")
+        print("6. Backup & Restore Data")
+        print("7. Hapus Riwayat Perhitungan Saya")
+        print("8. Lihat Log Aktivitas Saya")
         print("0. Logout")
         print("-" * 58)
 
-        choice = input("Pilih menu [0-5]: ").strip()
+        choice = input("Pilih menu [0-8]: ").strip()
         if choice == "1":
             calculate_regional_pricing(user)
         elif choice == "2":
@@ -96,7 +184,14 @@ def dashboard_cli(user: dict):
             sync_economy_data()
         elif choice == "5":
             view_history(user)
+        elif choice == "6":
+            backup_restore_menu(user)
+        elif choice == "7":
+            delete_history_menu(user)
+        elif choice == "8":
+            show_activity_log(user)
         elif choice == "0":
+            log_activity(user["username"], "logout", "Logout dari sesi")
             print("[*] Berhasil logout.")
             break
         else:
