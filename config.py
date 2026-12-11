@@ -1,5 +1,3 @@
-print("Regioval Beginning")
-
 import os
 import re
 import json
@@ -9,15 +7,15 @@ import hashlib
 from datetime import datetime
 
 # ==============================================================================
-# KONFIGURASI PENYIMPANAN LOKAL (Sesuai DFD D1, D2, D3, D4 pada SKPL pppp)
+# KONFIGURASI PENYIMPANAN LOKAL (Sesuai DFD D1, D2, D3, D4, D5)
 # ==============================================================================
 DB_USERS_FILE = "d1_pengguna.json"
 DB_ECONOMY_CACHE = "d3_indikator_ekonomi.json"
 DB_HISTORY_FILE = "d4_riwayat_rekomendasi.json"
-DB_LOG_FILE = "d5_log_aktivitas.json"          # Log aktivitas pengguna
-BACKUP_DIR = "backups"                          # Folder penyimpanan backup JSON
+DB_LOG_FILE = "d5_log_aktivitas.json"
+BACKUP_DIR = "backups"
 
-# Pemetaan Kode ISO-2 ke ISO-3 untuk World Bank Open Data API
+# Pemetaan Kode ISO-2 ke ISO-3 untuk World Bank Open Data API (15 Negara)
 ISO3_MAP = {
     "ID": "IDN", "JP": "JPN", "KR": "KOR", "CN": "CHN", "IN": "IND", "PH": "PHL",
     "US": "USA", "BR": "BRA", "AR": "ARG",
@@ -26,10 +24,8 @@ ISO3_MAP = {
     "VN": "VNM", "TH": "THA", "MX": "MEX"
 }
 
-# Daftar Benua yang didukung untuk filter
 CONTINENTS = ["Semua Benua", "Asia", "Amerika", "Eropa", "Timur Tengah"]
 
-# Data default indikator ekonomi 12 Negara Kunci Pasar Game (Fallback Cache)
 DEFAULT_ECONOMY_DATA = {
     "last_updated": "2026-12-03 17:30:00 (Cached)",
     "source": "World Bank / IMF Cached Dataset",
@@ -227,16 +223,11 @@ DEFAULT_ECONOMY_DATA = {
 _EMAIL_PATTERN = re.compile(r"^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$")
 
 def validate_email(email: str) -> bool:
-    """Mengembalikan True jika format email valid (regex sederhana RFC-like)."""
     if not email:
         return False
     return bool(_EMAIL_PATTERN.match(email.strip()))
 
 def validate_number(raw_value, min_val=None, max_val=None, allow_float: bool = True):
-    """
-    Validasi input angka dari user (mis. harga, jumlah unit).
-    Mengembalikan tuple (is_valid: bool, number: float|int|None).
-    """
     if raw_value is None:
         return False, None
     try:
@@ -254,29 +245,18 @@ def validate_number(raw_value, min_val=None, max_val=None, allow_float: bool = T
 # UTILITAS HASH PASSWORD (SALTED) & VERIFIKASI
 # ==============================================================================
 def generate_salt() -> str:
-    """Membuat salt acak (16 byte / 32 karakter hex) unik per pengguna."""
     return secrets.token_hex(16)
 
 def hash_password(password: str, salt: str) -> str:
-    """
-    Hash password dengan salt menggunakan SHA-256 + iterasi berulang
-    (sederhana, untuk memperberat brute-force dibanding SHA-256 polos).
-    """
     digest = hashlib.sha256((salt + password).encode('utf-8')).hexdigest()
     for _ in range(1000):
         digest = hashlib.sha256((digest + salt).encode('utf-8')).hexdigest()
     return digest
 
 def hash_password_legacy(password: str) -> str:
-    """Hash lama (tanpa salt). Dipertahankan agar akun lama tetap bisa login."""
     return hashlib.sha256(password.encode('utf-8')).hexdigest()
 
 def verify_password(password: str, stored_hash: str, salt: str = None) -> bool:
-    """
-    Verifikasi password terhadap hash tersimpan.
-    Jika user punya 'salt' -> pakai skema baru (salted).
-    Jika tidak (akun lama) -> fallback ke skema lama agar tetap kompatibel.
-    """
     if salt:
         return hash_password(password, salt) == stored_hash
     return hash_password_legacy(password) == stored_hash
@@ -304,7 +284,7 @@ def format_currency(amount: float, currency: str, symbol: str) -> str:
     return f"{symbol}{amount:,.2f}"
 
 def psychological_round(amount: float, currency: str) -> float:
-    """Pembulatan psikologis harga ala Steam (Proses 4.3 pada DFD Level 2)."""
+    """Pembulatan psikologis harga ala Steam."""
     if currency == "IDR":
         thousands = round(amount / 1000)
         if thousands > 10:
@@ -319,15 +299,12 @@ def psychological_round(amount: float, currency: str) -> float:
     elif currency == "INR":
         return float(max(round(amount / 5) * 5, 5))
     elif currency == "VND":
-        # Mata uang tanpa desimal, nominal besar -> bulatkan ke ribuan terdekat
         thousands = round(amount / 1000)
         return float(max(thousands * 1000, 1000))
     elif currency == "THB":
-        # Harga Baht lazim berakhiran 9 (mis. 299, 999)
         whole = int(round(amount))
         return float(max(whole - 1 if whole % 10 == 0 else whole, 9))
     elif currency == "MXN":
-        # Harga Peso ala Steam, berakhiran .99
         whole = int(round(amount))
         return max(whole - 0.01, 0.99)
     else:
@@ -338,10 +315,6 @@ def psychological_round(amount: float, currency: str) -> float:
 # BACKUP & RESTORE DATA JSON
 # ==============================================================================
 def backup_json(filepath: str) -> str:
-    """
-    Membuat salinan cadangan (backup) sebuah file JSON ke folder BACKUP_DIR
-    dengan nama bertimestamp. Mengembalikan path backup, atau "" jika gagal/tidak ada file.
-    """
     if not os.path.exists(filepath):
         return ""
     if not os.path.exists(BACKUP_DIR):
@@ -353,7 +326,6 @@ def backup_json(filepath: str) -> str:
     return backup_path
 
 def list_backups(filepath: str) -> list:
-    """Mengembalikan daftar nama file backup (terbaru lebih dulu) untuk sebuah file JSON."""
     if not os.path.exists(BACKUP_DIR):
         return []
     base_name = os.path.basename(filepath)
@@ -362,11 +334,9 @@ def list_backups(filepath: str) -> list:
     return files
 
 def restore_json(filepath: str, backup_filename: str) -> bool:
-    """Mengembalikan isi file JSON dari salah satu file backup yang dipilih."""
     backup_path = os.path.join(BACKUP_DIR, backup_filename)
     if not os.path.exists(backup_path):
         return False
-    # Amankan kondisi saat ini sebelum menimpa, jaga-jaga restore salah pilih
     backup_json(filepath)
     shutil.copy2(backup_path, filepath)
     return True
@@ -375,10 +345,6 @@ def restore_json(filepath: str, backup_filename: str) -> bool:
 # LOG AKTIVITAS PENGGUNA
 # ==============================================================================
 def log_activity(username: str, action: str, detail: str = ""):
-    """
-    Mencatat aktivitas pengguna (login, hitung harga, hapus data, dll)
-    ke dalam d5_log_aktivitas.json.
-    """
     logs = load_json(DB_LOG_FILE, [])
     logs.append({
         "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
@@ -389,18 +355,16 @@ def log_activity(username: str, action: str, detail: str = ""):
     save_json(DB_LOG_FILE, logs)
 
 def view_activity_log(username: str = None, limit: int = 20) -> list:
-    """Mengambil log aktivitas, opsional difilter per-username, N entri terbaru."""
     logs = load_json(DB_LOG_FILE, [])
     if username:
         logs = [l for l in logs if l.get("username") == username]
     return logs[-limit:]
 
 def select_continent_filter() -> str:
-    """Menampilkan menu pemilihan benua dan mengembalikan nama benua terpilih."""
     print("\nFilter Wilayah / Benua:")
     for idx, cont in enumerate(CONTINENTS, 1):
         print(f"  {idx}. {cont}")
-    choice = input("Pilih wilayah [1-5, default=1]: ").strip()
+    choice = input(f"Pilih wilayah [1-{len(CONTINENTS)}, default=1]: ").strip()
     if choice.isdigit() and 1 <= int(choice) <= len(CONTINENTS):
         return CONTINENTS[int(choice) - 1]
     return "Semua Benua"
