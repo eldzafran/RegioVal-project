@@ -9,7 +9,7 @@ import hashlib
 from datetime import datetime
 
 # ==============================================================================
-# KONFIGURASI PENYIMPANAN LOKAL (Sesuai DFD D1, D2, D3, D4 pada SKPL pppp)
+# KONFIGURASI PENYIMPANAN LOKAL (Sesuai DFD D1, D2, D3, D4 pada SKPL)
 # ==============================================================================
 DB_USERS_FILE = "d1_pengguna.json"
 DB_ECONOMY_CACHE = "d3_indikator_ekonomi.json"
