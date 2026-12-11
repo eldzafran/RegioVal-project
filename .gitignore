@@ -1,23 +1,9 @@
-# Python
 __pycache__/
-*.pyc
-
-# Data lokal pengguna (berisi hash password & log pribadi)
-d1_pengguna.json
-d4_riwayat_rekomendasi.json
-d5_log_aktivitas.json
-
-# Cache kurs (berubah tiap sinkronisasi, bikin konflik merge)
-d3_indikator_ekonomi.json
-
-# Backup & hasil ekspor
+*.py[cod]
+d1_*.json
+d3_*.json
+d4_*.json
+d5_*.json
 backups/
 regioval_*.csv
-
-# Editor
 .vscode/
-.idea/
-
-# Virtual environment
-venv/
-.venv/
