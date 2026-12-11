@@ -5,34 +5,171 @@ from datetime import datetime
 from config import (
     DB_ECONOMY_CACHE, DB_HISTORY_FILE, DEFAULT_ECONOMY_DATA,
     load_json, save_json, format_currency, psychological_round,
-    select_continent_filter, validate_number, log_activity
+    select_continent_filter, validate_number, backup_json, log_activity
+)
+from ui import (
+    Theme, clear_screen, print_banner, draw_box,
+    prompt_input, msg_success, msg_error, msg_info, pause
 )
 
 # ==============================================================================
-# MODUL 3: KALKULATOR HARGA REGIONAL MULTI-VARIABEL PER BENUA (D4)
+# MODUL 3: KALKULATOR HARGA REGIONAL, RIWAYAT, & KOMPARASI (D4)
 # ==============================================================================
+def get_custom_weights() -> tuple:
+    """Mengatur bobot PPP, pendapatan, biaya hidup, dan inflasi (default atau kustom)."""
+    default_weights = (0.45, 0.30, 0.15, 0.10)
+    opt = prompt_input("Gunakan bobot indikator default (45/30/15/10)? (y/n) [default=y]: ").lower()
+    if opt != "n":
+        return default_weights
+
+    msg_info("Masukkan bobot tiap variabel dalam persen (total akan dinormalisasi ke 100%):")
+    v1, w_ppp = validate_number(prompt_input("  Bobot PPP (%)         [default=45]: ") or "45", min_val=0)
+    v2, w_inc = validate_number(prompt_input("  Bobot Pendapatan (%)  [default=30]: ") or "30", min_val=0)
+    v3, w_cos = validate_number(prompt_input("  Bobot Biaya Hidup (%) [default=15]: ") or "15", min_val=0)
+    v4, w_inf = validate_number(prompt_input("  Bobot Inflasi (%)     [default=10]: ") or "10", min_val=0)
+
+    if not (v1 and v2 and v3 and v4):
+        msg_error("Input bobot tidak valid. Menggunakan bobot default (45/30/15/10).")
+        return default_weights
+
+    total = w_ppp + w_inc + w_cos + w_inf
+    if total <= 0:
+        msg_error("Total bobot harus lebih dari 0. Menggunakan bobot default.")
+        return default_weights
+
+    return (
+        round(w_ppp / total, 4),
+        round(w_inc / total, 4),
+        round(w_cos / total, 4),
+        round(w_inf / total, 4)
+    )
+
+def compute_region_price(
+    base_usd: float,
+    code: str,
+    region_data: dict,
+    weights: tuple = (0.45, 0.30, 0.15, 0.10),
+    max_discount_pct: float = 85.0,
+    store_fee_pct: float = 30.0,
+    tax_pct: float = 10.0
+) -> dict:
+    """Menghitung rekomendasi harga regional, batas diskon, dan pendapatan bersih."""
+    w_ppp, w_inc, w_cos, w_inf = weights
+
+    if code == "US":
+        rec_local = psychological_round(base_usd, "USD")
+        rec_usd = rec_local
+        discount_pct = 0.0
+    else:
+        composite_index = (
+            (region_data["ppp_index"] * w_ppp) +
+            (region_data["income_index"] * w_inc) +
+            (region_data["cost_living"] * w_cos) +
+            ((1.0 - min(region_data["inflation"], 0.5)) * w_inf)
+        )
+        # Terapkan batas maksimal diskon regional (batas bawah composite_index)
+        min_multiplier = max(0.05, 1.0 - (max_discount_pct / 100.0))
+        effective_index = max(composite_index, min_multiplier)
+
+        adjusted_usd = base_usd * effective_index
+        raw_local = adjusted_usd * region_data["rate_usd"]
+        rec_local = psychological_round(raw_local, region_data["currency"])
+        rec_usd = rec_local / region_data["rate_usd"]
+        discount_pct = ((rec_usd - base_usd) / base_usd) * 100
+
+    # Hitung pendapatan bersih setelah pajak/VAT dan komisi toko (Steam 30%)
+    net_factor = max(0.0, (1.0 - (tax_pct / 100.0)) * (1.0 - (store_fee_pct / 100.0)))
+    net_local = rec_local * net_factor
+    net_usd = rec_usd * net_factor
+
+    steam_ratio = region_data["steam_current"] / 29.99
+    steam_ref = psychological_round(base_usd * steam_ratio, region_data["currency"])
+
+    return {
+        "region_code": code,
+        "region_name": region_data["name"],
+        "continent": region_data.get("continent", "Lainnya"),
+        "currency": region_data["currency"],
+        "symbol": region_data["symbol"],
+        "recommended_local": rec_local,
+        "recommended_usd": round(rec_usd, 2),
+        "discount_percent": round(discount_pct, 2),
+        "net_local": round(net_local, 2),
+        "net_usd": round(net_usd, 2),
+        "steam_ref_local": steam_ref
+    }
+
 def calculate_regional_pricing(current_user: dict):
+    clear_screen()
+    print_banner("MULTI-VARIABLE REGIONAL PRICING", user_info=current_user["username"])
     econ_data = load_json(DB_ECONOMY_CACHE, DEFAULT_ECONOMY_DATA)
-    print("\n--- KALKULATOR HARGA REGIONAL MULTI-VARIABEL ---")
-    game_title = input("Nama Judul Game        : ").strip() or "Untitled Game"
+
+    draw_box(
+        "KALKULATOR HARGA REGIONAL STEAM",
+        [
+            f"{Theme.GRAY}Atur bobot indikator, batas maksimal diskon, komisi toko, & pajak.{Theme.RESET}"
+        ],
+        width=82
+    )
+
+    game_title = prompt_input("Nama Judul Game         : ") or "Untitled Game"
     is_valid, base_usd = validate_number(
-        input("Harga Dasar USD (mis. 29.99): ").strip(), min_val=0.01
+        prompt_input("Harga Dasar USD (29.99) : "), min_val=0.01
     )
     if not is_valid:
-        print("[!] Harga USD harus berupa angka positif.")
+        msg_error("Harga USD harus berupa angka positif.")
+        pause()
+        return
+
+    # 1. Pengaturan bobot dinamis
+    weights = get_custom_weights()
+
+    # 2. Pengaturan batas maksimal diskon regional
+    v_disc, max_disc = validate_number(
+        prompt_input("Batas maksimal diskon regional (%) [default=75]: ") or "75",
+        min_val=0, max_val=95
+    )
+    if not v_disc:
+        msg_error("Batas diskon harus antara 0% - 95%.")
+        pause()
+        return
+
+    # 3. Pengaturan komisi toko & pajak untuk estimasi pendapatan bersih
+    v_fee, store_fee = validate_number(
+        prompt_input("Komisi toko / Steam fee (%)      [default=30]: ") or "30",
+        min_val=0, max_val=90
+    )
+    v_tax, tax_rate = validate_number(
+        prompt_input("Estimasi pajak / VAT (%)         [default=10]: ") or "10",
+        min_val=0, max_val=50
+    )
+    if not (v_fee and v_tax):
+        msg_error("Input komisi toko atau pajak tidak valid.")
+        pause()
         return
 
     selected_cont = select_continent_filter()
-    w_ppp, w_inc, w_cos, w_inf = 0.45, 0.30, 0.15, 0.10
-
     results = []
-    print("\n" + "=" * 112)
-    print(f"REKOMENDASI HARGA REGIONAL: {game_title.upper()} | Base: ${base_usd:.2f} USD | Filter: {selected_cont}")
-    print("=" * 112)
-    print(f"{'REGION':<24} {'BENUA':<14} {'REKOMENDASI':<18} {'SETARA USD':<12} {'DISKON REG':<12} {'STEAM STD':<18}")
-    print("-" * 112)
 
-    # Kelompokkan tampilan berdasarkan benua
+    B = Theme.BLUE + Theme.BOLD
+    W = Theme.WHITE + Theme.BOLD
+    C = Theme.CYAN
+    R = Theme.RESET
+
+    w_label = f"{int(weights[0]*100)}/{int(weights[1]*100)}/{int(weights[2]*100)}/{int(weights[3]*100)}"
+    print(f"\n{B}╔{'═' * 124}╗{R}")
+    title_bar = (
+        f" REKOMENDASI: {game_title.upper()} | Base: ${base_usd:.2f} | Bobot: {w_label} | "
+        f"Max Disc: {max_disc:.0f}% | Fee+Tax: {store_fee:.0f}%+{tax_rate:.0f}%"
+    )
+    print(f"{B}║{R}{W}{title_bar:<124}{R}{B}║{R}")
+    print(f"{B}╠{'═' * 124}╣{R}")
+    print(
+        f"{B}║{R} {W}{'REGION':<22} {'BENUA':<13} {'HARGA LOKAL':<17} {'SETARA':<10} "
+        f"{'DISKON':<9} {'NET (LOKAL)':<17} {'NET USD':<10} {'STEAM STD':<16}{R}  {B}║{R}"
+    )
+    print(f"{B}╟{'─' * 124}╢{R}")
+
     ordered_continents = ["Asia", "Amerika", "Eropa", "Timur Tengah"] if selected_cont == "Semua Benua" else [selected_cont]
 
     for cont_name in ordered_continents:
@@ -41,48 +178,47 @@ def calculate_regional_pricing(current_user: dict):
             if r.get("continent") != cont_name:
                 continue
 
-            if code == "US":
-                rec_local = psychological_round(base_usd, "USD")
-                rec_usd = rec_local
-                discount_pct = 0.0
-            else:
-                composite_index = (
-                    (r["ppp_index"] * w_ppp) +
-                    (r["income_index"] * w_inc) +
-                    (r["cost_living"] * w_cos) +
-                    ((1.0 - min(r["inflation"], 0.5)) * w_inf)
-                )
-                adjusted_usd = base_usd * composite_index
-                raw_local = adjusted_usd * r["rate_usd"]
-                rec_local = psychological_round(raw_local, r["currency"])
-                rec_usd = rec_local / r["rate_usd"]
-                discount_pct = ((rec_usd - base_usd) / base_usd) * 100
+            item = compute_region_price(
+                base_usd, code, r,
+                weights=weights,
+                max_discount_pct=max_disc,
+                store_fee_pct=store_fee,
+                tax_pct=tax_rate
+            )
+            cont_discounts.append(item["discount_percent"])
 
-            cont_discounts.append(discount_pct)
-            steam_ratio = r["steam_current"] / 29.99
-            steam_ref = psychological_round(base_usd * steam_ratio, r["currency"])
+            region_label = f"{item['region_name']} ({code})"
+            rec_str = format_currency(item["recommended_local"], item["currency"], item["symbol"])
+            net_str = format_currency(item["net_local"], item["currency"], item["symbol"])
+            steam_str = format_currency(item["steam_ref_local"], item["currency"], item["symbol"])
+            disc_color = Theme.GREEN if item["discount_percent"] < 0 else (Theme.YELLOW if item["discount_percent"] == 0 else Theme.RED)
 
-            region_label = f"{r['name']} ({code})"
-            rec_str = format_currency(rec_local, r["currency"], r["symbol"])
-            steam_str = format_currency(steam_ref, r["currency"], r["symbol"])
-            print(f"{region_label:<24} {cont_name:<14} {rec_str:<18} ${rec_usd:<11.2f} {discount_pct:>+6.1f}%     {steam_str:<18}")
+            print(
+                f"{B}║{R} {W}{region_label:<22}{R} {C}{cont_name:<13}{R} {Theme.GREEN}{rec_str:<17}{R} "
+                f"${item['recommended_usd']:<9.2f} {disc_color}{item['discount_percent']:>+6.1f}%{R}  "
+                f"{Theme.CYAN}{net_str:<17}{R} ${item['net_usd']:<9.2f} {Theme.GRAY}{steam_str:<16}{R}  {B}║{R}"
+            )
 
             results.append({
-                "region_code": code,
-                "region_name": r["name"],
-                "continent": cont_name,
-                "currency": r["currency"],
-                "recommended_local": rec_local,
-                "recommended_usd": round(rec_usd, 2),
-                "discount_percent": round(discount_pct, 2)
+                "region_code": item["region_code"],
+                "region_name": item["region_name"],
+                "continent": item["continent"],
+                "currency": item["currency"],
+                "symbol": item["symbol"],
+                "recommended_local": item["recommended_local"],
+                "recommended_usd": item["recommended_usd"],
+                "discount_percent": item["discount_percent"],
+                "net_local": item["net_local"],
+                "net_usd": item["net_usd"]
             })
 
         if cont_discounts and selected_cont == "Semua Benua":
             avg_disc = sum(cont_discounts) / len(cont_discounts)
-            print(f"   >> Rata-rata penyesuaian harga benua {cont_name}: {avg_disc:+.1f}%")
-            print("-" * 112)
+            avg_text = f"   >> Rata-rata penyesuaian harga benua {cont_name}: {avg_disc:+.1f}%"
+            print(f"{B}║{R}{C}{avg_text:<124}{R}{B}║{R}")
+            print(f"{B}╟{'─' * 124}╢{R}")
 
-    print("=" * 112)
+    print(f"{B}╚{'═' * 124}╝{R}")
 
     history = load_json(DB_HISTORY_FILE, [])
     record = {
@@ -91,26 +227,266 @@ def calculate_regional_pricing(current_user: dict):
         "game_title": game_title,
         "base_usd": base_usd,
         "continent_filter": selected_cont,
+        "parameters": {
+            "weights": list(weights),
+            "max_discount_pct": max_disc,
+            "store_fee_pct": store_fee,
+            "tax_pct": tax_rate
+        },
         "recommendations": results
     }
     history.append(record)
     save_json(DB_HISTORY_FILE, history)
     log_activity(
         current_user["username"], "hitung_harga",
-        f"{game_title} | base ${base_usd:.2f} | filter {selected_cont}"
+        f"{game_title} | base ${base_usd:.2f} | max_disc {max_disc:.0f}% | fee {store_fee:.0f}%+tax {tax_rate:.0f}%"
     )
-    print("[+] Hasil perhitungan otomatis tersimpan ke riwayat (d4_riwayat_rekomendasi.json).")
+    msg_success("Hasil perhitungan otomatis tersimpan ke d4_riwayat_rekomendasi.json.")
 
-    export_opt = input("Ekspor hasil ini ke file CSV sekarang? (y/n): ").strip().lower()
+    export_opt = prompt_input("Ekspor hasil ini ke file CSV sekarang? (y/n): ").lower()
     if export_opt == 'y':
-        safe_name = "".join(c if c.isalnum() else "_" for c in game_title)
-        csv_filename = f"regioval_{safe_name}_{int(time.time())}.csv"
-        with open(csv_filename, 'w', newline='', encoding='utf-8') as f:
-            writer = csv.DictWriter(
-                f,
-                fieldnames=["region_code", "region_name", "continent", "currency", "recommended_local", "recommended_usd", "discount_percent"]
+        _export_record_to_csv(current_user["username"], game_title, results)
+
+    pause()
+
+def _export_record_to_csv(username: str, game_title: str, recommendations: list):
+    """Helper ekspor daftar rekomendasi ke file CSV."""
+    safe_name = "".join(c if c.isalnum() else "_" for c in game_title)
+    csv_filename = f"regioval_{safe_name}_{int(time.time())}.csv"
+    fieldnames = [
+        "region_code", "region_name", "continent", "currency",
+        "recommended_local", "recommended_usd", "discount_percent",
+        "net_local", "net_usd"
+    ]
+    cleaned_rows = [{k: row.get(k, "") for k in fieldnames} for row in recommendations]
+    with open(csv_filename, 'w', newline='', encoding='utf-8') as f:
+        writer = csv.DictWriter(f, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(cleaned_rows)
+    log_activity(username, "export_csv", f"Ekspor CSV {csv_filename}")
+    msg_success(f"Berhasil diekspor ke: {csv_filename}")
+
+# ==============================================================================
+# MANAJEMEN RIWAYAT: LIHAT DETAIL, EKSPOR ULANG, HAPUS, & BANDINGKAN
+# ==============================================================================
+def _display_history_detail(item: dict):
+    """Menampilkan detail lengkap seluruh region dari satu entri riwayat."""
+    B = Theme.BLUE + Theme.BOLD
+    W = Theme.WHITE + Theme.BOLD
+    C = Theme.CYAN
+    R = Theme.RESET
+
+    params = item.get("parameters", {})
+    w = params.get("weights", [0.45, 0.30, 0.15, 0.10])
+    w_str = f"{int(w[0]*100)}/{int(w[1]*100)}/{int(w[2]*100)}/{int(w[3]*100)}"
+    max_d = params.get("max_discount_pct", "-")
+    fee = params.get("store_fee_pct", 30)
+    tax = params.get("tax_pct", 10)
+
+    print(f"\n{B}╔{'═' * 108}╗{R}")
+    head = f" DETAIL RIWAYAT: {item['game_title'].upper()} | Base: ${item['base_usd']:.2f} | Waktu: {item['timestamp']}"
+    sub = f" Parameter -> Bobot: {w_str} | Max Diskon: {max_d}% | Komisi: {fee}% | Pajak: {tax}%"
+    print(f"{B}║{R}{W}{head:<108}{R}{B}║{R}")
+    print(f"{B}║{R}{C}{sub:<108}{R}{B}║{R}")
+    print(f"{B}╠{'═' * 108}╣{R}")
+    print(f"{B}║{R} {W}{'REGION':<24} {'BENUA':<14} {'HARGA LOKAL':<18} {'SETARA USD':<12} {'DISKON':<10} {'NET USD':<12}{R}              {B}║{R}")
+    print(f"{B}╟{'─' * 108}╢{R}")
+
+    for r in item.get("recommendations", []):
+        sym = r.get("symbol", "")
+        rec_str = format_currency(r["recommended_local"], r["currency"], sym) if sym else f"{r['currency']} {r['recommended_local']:,.2f}"
+        net_usd = r.get("net_usd", round(r["recommended_usd"] * 0.63, 2))
+        disc_color = Theme.GREEN if r["discount_percent"] < 0 else Theme.YELLOW
+        label = f"{r['region_name']} ({r['region_code']})"
+        print(
+            f"{B}║{R} {W}{label:<24}{R} {C}{r.get('continent', '-'):<14}{R} {Theme.GREEN}{rec_str:<18}{R} "
+            f"${r['recommended_usd']:<11.2f} {disc_color}{r['discount_percent']:>+6.1f}%{R}   ${net_usd:<11.2f}              {B}║{R}"
+        )
+
+    print(f"{B}╚{'═' * 108}╝{R}")
+
+def view_history(current_user: dict):
+    """Menampilkan daftar riwayat dan sub-menu lihat detail, ekspor ulang CSV, & hapus."""
+    while True:
+        clear_screen()
+        print_banner("CALCULATION HISTORY ARCHIVE", user_info=current_user["username"])
+        all_history = load_json(DB_HISTORY_FILE, [])
+        user_hist = [h for h in all_history if h.get("user") == current_user["username"]]
+
+        if not user_hist:
+            draw_box("RIWAYAT PERHITUNGAN HARGA", [f"{Theme.GRAY}Belum ada riwayat perhitungan tersimpan.{Theme.RESET}"], width=76)
+            pause()
+            return
+
+        rows = []
+        for idx, item in enumerate(user_hist, 1):
+            filter_info = item.get("continent_filter", "Semua Benua")
+            rows.append(
+                f"{Theme.CYAN}[{idx}]{Theme.RESET} {Theme.WHITE}{item['game_title']}{Theme.RESET} "
+                f"(Base: ${item['base_usd']:.2f} | {filter_info}) {Theme.GRAY}[{item['timestamp']}]{Theme.RESET}"
             )
-            writer.writeheader()
-            writer.writerows(results)
-        print(f"[+] Berhasil diekspor ke: {csv_filename}")
-        
+            sample_recs = item["recommendations"][:3]
+            summary_str = ", ".join(
+                f"{r['region_code']}: {r['currency']} {r['recommended_local']:,.0f} ({r['discount_percent']:+.1f}%)"
+                for r in sample_recs
+            )
+            rows.append(f"    {Theme.GREEN}↳ {summary_str}{Theme.RESET}")
+            if idx < len(user_hist):
+                rows.append("---")
+
+        draw_box(f"DAFTAR RIWAYAT PERHITUNGAN ({len(user_hist)} ENTRI)", rows, width=88)
+
+        action_rows = [
+            f"{Theme.CYAN}[1]{Theme.RESET} Lihat Detail Lengkap Riwayat",
+            f"{Theme.CYAN}[2]{Theme.RESET} Ekspor Ulang Riwayat ke CSV",
+            f"{Theme.CYAN}[3]{Theme.RESET} Hapus Satu Entri Riwayat",
+            f"{Theme.CYAN}[4]{Theme.RESET} Hapus Semua Riwayat Saya",
+            "---",
+            f"{Theme.GRAY}[0] Kembali ke Dashboard{Theme.RESET}"
+        ]
+        print()
+        draw_box("AKSI RIWAYAT", action_rows, width=54)
+        act = prompt_input("Pilih aksi [0-4]: ")
+
+        if act == "0":
+            return
+        elif act == "1":
+            ok, idx = validate_number(prompt_input(f"Nomor riwayat [1-{len(user_hist)}]: "), min_val=1, max_val=len(user_hist), allow_float=False)
+            if ok:
+                _display_history_detail(user_hist[int(idx) - 1])
+            else:
+                msg_error("Nomor riwayat tidak valid.")
+            pause()
+        elif act == "2":
+            ok, idx = validate_number(prompt_input(f"Nomor riwayat yang diekspor [1-{len(user_hist)}]: "), min_val=1, max_val=len(user_hist), allow_float=False)
+            if ok:
+                chosen = user_hist[int(idx) - 1]
+                _export_record_to_csv(current_user["username"], chosen["game_title"], chosen["recommendations"])
+            else:
+                msg_error("Nomor riwayat tidak valid.")
+            pause()
+        elif act == "3":
+            ok, idx = validate_number(prompt_input(f"Nomor riwayat yang dihapus [1-{len(user_hist)}]: "), min_val=1, max_val=len(user_hist), allow_float=False)
+            if not ok:
+                msg_error("Nomor riwayat tidak valid.")
+                pause()
+                continue
+            target = user_hist[int(idx) - 1]
+            confirm = prompt_input(f"Hapus riwayat '{target['game_title']}' [{target['timestamp']}]? (y/n): ").lower()
+            if confirm == "y":
+                backup_json(DB_HISTORY_FILE)
+                all_history.remove(target)
+                save_json(DB_HISTORY_FILE, all_history)
+                log_activity(current_user["username"], "hapus_riwayat", f"Hapus riwayat {target['game_title']} ({target['timestamp']})")
+                msg_success("Satu entri riwayat berhasil dihapus (backup otomatis tersimpan).")
+            else:
+                msg_info("Penghapusan dibatalkan.")
+            pause()
+        elif act == "4":
+            delete_all_user_history(current_user)
+        else:
+            msg_error("Pilihan tidak valid.")
+            pause()
+
+def delete_all_user_history(user: dict):
+    """Menghapus seluruh riwayat perhitungan milik user aktif dengan auto-backup."""
+    history = load_json(DB_HISTORY_FILE, [])
+    user_hist = [h for h in history if h.get("user") == user["username"]]
+    if not user_hist:
+        msg_info("Tidak ada riwayat perhitungan untuk dihapus.")
+        pause()
+        return
+
+    confirm = prompt_input(f"Yakin menghapus SEMUA ({len(user_hist)}) riwayat milik '{user['username']}'? (y/n): ").lower()
+    if confirm != "y":
+        msg_info("Penghapusan dibatalkan.")
+        pause()
+        return
+
+    backup_json(DB_HISTORY_FILE)
+    remaining = [h for h in history if h.get("user") != user["username"]]
+    save_json(DB_HISTORY_FILE, remaining)
+    removed = len(history) - len(remaining)
+    log_activity(user["username"], "hapus_data", f"Menghapus semua ({removed}) entri riwayat perhitungan")
+    msg_success(f"{removed} entri riwayat berhasil dihapus (backup tersimpan di 'backups/').")
+    pause()
+
+def compare_history_calculations(current_user: dict):
+    """Membandingkan dua hasil perhitungan dari riwayat pengguna secara berdampingan."""
+    clear_screen()
+    print_banner("COMPARE PRICING CALCULATIONS", user_info=current_user["username"])
+    history = load_json(DB_HISTORY_FILE, [])
+    user_hist = [h for h in history if h.get("user") == current_user["username"]]
+
+    if len(user_hist) < 2:
+        draw_box(
+            "BANDINGKAN DUA HASIL PERHITUNGAN",
+            [f"{Theme.YELLOW}Minimal dibutuhkan 2 riwayat perhitungan untuk melakukan komparasi.{Theme.RESET}"],
+            width=76
+        )
+        pause()
+        return
+
+    rows = [
+        f"{Theme.CYAN}[{i}]{Theme.RESET} {Theme.WHITE}{h['game_title']}{Theme.RESET} "
+        f"(Base: ${h['base_usd']:.2f} | Filter: {h.get('continent_filter', 'Semua Benua')}) {Theme.GRAY}[{h['timestamp']}]{Theme.RESET}"
+        for i, h in enumerate(user_hist, 1)
+    ]
+    draw_box("PILIH DUA RIWAYAT UNTUK DIBANDINGKAN", rows, width=86)
+
+    ok1, idx1 = validate_number(prompt_input(f"Pilih Riwayat Pertama [1-{len(user_hist)}]: "), min_val=1, max_val=len(user_hist), allow_float=False)
+    ok2, idx2 = validate_number(prompt_input(f"Pilih Riwayat Kedua   [1-{len(user_hist)}]: "), min_val=1, max_val=len(user_hist), allow_float=False)
+
+    if not (ok1 and ok2) or idx1 == idx2:
+        msg_error("Pilih dua nomor riwayat yang valid dan berbeda.")
+        pause()
+        return
+
+    h1 = user_hist[int(idx1) - 1]
+    h2 = user_hist[int(idx2) - 1]
+
+    map1 = {r["region_code"]: r for r in h1.get("recommendations", [])}
+    map2 = {r["region_code"]: r for r in h2.get("recommendations", [])}
+    common_codes = [c for c in map1.keys() if c in map2]
+
+    if not common_codes:
+        msg_error("Kedua riwayat tidak memiliki region yang sama untuk dibandingkan (filter benua berbeda).")
+        pause()
+        return
+
+    B = Theme.BLUE + Theme.BOLD
+    W = Theme.WHITE + Theme.BOLD
+    C = Theme.CYAN
+    R = Theme.RESET
+
+    print(f"\n{B}╔{'═' * 116}╗{R}")
+    title_str = f" KOMPARASI: [1] {h1['game_title']} (${h1['base_usd']:.2f})  VS  [2] {h2['game_title']} (${h2['base_usd']:.2f})"
+    print(f"{B}║{R}{W}{title_str:<116}{R}{B}║{R}")
+    print(f"{B}╠{'═' * 116}╣{R}")
+    print(
+        f"{B}║{R} {W}{'REGION':<22} {'HARGA [1]':<18} {'USD [1]':<10} {'HARGA [2]':<18} "
+        f"{'USD [2]':<10} {'SELISIH USD':<13} {'SELISIH DISC':<13}{R}   {B}║{R}"
+    )
+    print(f"{B}╟{'─' * 116}╢{R}")
+
+    for code in common_codes:
+        r1 = map1[code]
+        r2 = map2[code]
+        sym = r1.get("symbol", "")
+        p1_str = format_currency(r1["recommended_local"], r1["currency"], sym) if sym else f"{r1['recommended_local']:,.0f}"
+        p2_str = format_currency(r2["recommended_local"], r2["currency"], sym) if sym else f"{r2['recommended_local']:,.0f}"
+
+        diff_usd = r2["recommended_usd"] - r1["recommended_usd"]
+        diff_disc = r2["discount_percent"] - r1["discount_percent"]
+        diff_color = Theme.GREEN if diff_usd < 0 else (Theme.RED if diff_usd > 0 else Theme.GRAY)
+        label = f"{r1['region_name']} ({code})"
+
+        print(
+            f"{B}║{R} {W}{label:<22}{R} {C}{p1_str:<18}{R} ${r1['recommended_usd']:<9.2f} "
+            f"{C}{p2_str:<18}{R} ${r2['recommended_usd']:<9.2f} "
+            f"{diff_color}${diff_usd:>+9.2f}    {diff_disc:>+7.1f}%{R}        {B}║{R}"
+        )
+
+    print(f"{B}╚{'═' * 116}╝{R}")
+    log_activity(current_user["username"], "bandingkan_harga", f"Komparasi {h1['game_title']} vs {h2['game_title']}")
+    pause()
