@@ -15,6 +15,9 @@ DB_HISTORY_FILE = "d4_riwayat_rekomendasi.json"
 DB_LOG_FILE = "d5_log_aktivitas.json"
 BACKUP_DIR = "backups"
 
+MAX_LOGIN_ATTEMPTS = 3
+LOCKOUT_SECONDS = 60
+
 # Pemetaan Kode ISO-2 ke ISO-3 untuk World Bank Open Data API (15 Negara)
 ISO3_MAP = {
     "ID": "IDN", "JP": "JPN", "KR": "KOR", "CN": "CHN", "IN": "IND", "PH": "PHL",

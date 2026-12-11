@@ -1,4 +1,5 @@
 import unittest
+import auth
 from config import (
     DEFAULT_ECONOMY_DATA,
     validate_email, validate_number,
@@ -8,6 +9,13 @@ from config import (
 from pricing import compute_region_price
 
 class TestRegioValEngine(unittest.TestCase):
+
+    def test_login_lockout(self):
+        auth._failed_logins.clear()
+        for _ in range(auth.MAX_LOGIN_ATTEMPTS):
+            auth._record_failure("tes")
+        self.assertGreater(auth._lock_seconds_left("tes"), 0)
+        auth._failed_logins.clear()
 
     def test_email_validation(self):
         self.assertTrue(validate_email("publisher@studio.com"))

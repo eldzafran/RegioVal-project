@@ -6,7 +6,7 @@ from config import (
     DB_USERS_FILE,
     generate_salt, hash_password, verify_password,
     validate_email, validate_number,
-    load_json, save_json, log_activity
+    load_json, save_json, log_activity, MAX_LOGIN_ATTEMPTS, LOCKOUT_SECONDS
 )
 from ui import (
     Theme, clear_screen, print_banner, draw_box,
@@ -63,37 +63,69 @@ def register_cli():
     log_activity(username, "register", "Registrasi akun publisher baru")
     msg_success("Registrasi berhasil! Silakan masuk menggunakan akun Anda.")
     pause()
+_failed_logins = {}  # {identifier: {"count": int, "locked_until": float}}
+
+def _lock_seconds_left(key: str) -> int:
+    """Sisa detik akun terkunci (0 kalau tidak terkunci)."""
+    info = _failed_logins.get(key)
+    if not info:
+        return 0
+    left = info["locked_until"] - time.time()
+    if left > 0:
+        return int(left) + 1
+    if info["locked_until"]:  # kunci sudah habis, reset hitungan
+        _failed_logins.pop(key)
+    return 0
+
+def _record_failure(key: str) -> int:
+    """Catat gagal login. Return sisa percobaan."""
+    info = _failed_logins.setdefault(key, {"count": 0, "locked_until": 0.0})
+    info["count"] += 1
+    if info["count"] >= MAX_LOGIN_ATTEMPTS:
+        info["locked_until"] = time.time() + LOCKOUT_SECONDS
+    return MAX_LOGIN_ATTEMPTS - info["count"]
 
 def login_cli():
     clear_screen()
     print_banner("PUBLISHER AUTHENTICATION PORTAL")
     draw_box(
         "MASUK KE REGIOVAL CLI",
-        [
-            f"{Theme.GRAY}Masukkan kredensial akun publisher Anda untuk melanjutkan.{Theme.RESET}"
-        ],
+        [f"{Theme.GRAY}Masukkan kredensial akun publisher Anda untuk melanjutkan.{Theme.RESET}"],
         width=66
     )
 
     identifier = prompt_input("Username / Email : ")
-    password = getpass.getpass(f"  {Theme.BLUE}{Theme.BOLD}❯{Theme.RESET} {Theme.WHITE}Password         : {Theme.RESET}").strip()
+    key = identifier.lower()
 
+    left = _lock_seconds_left(key)
+    if left:
+        msg_error(f"Terlalu banyak percobaan gagal. Coba lagi dalam {left} detik.")
+        log_activity(identifier, "login_diblokir", "Percobaan login saat terkunci")
+        pause()
+        return None
+
+    password = getpass.getpass(f"  {Theme.BLUE}{Theme.BOLD}❯{Theme.RESET} {Theme.WHITE}Password         : {Theme.RESET}").strip()
     users = load_json(DB_USERS_FILE, [])
 
+    reason = "Username/email tidak ditemukan"
     for u in users:
         if u["username"] == identifier or u["email"] == identifier.lower():
             if verify_password(password, u["password_hash"], u.get("salt")):
+                _failed_logins.pop(key, None)
                 msg_success(f"Selamat datang kembali, {u['username']}!")
                 log_activity(u["username"], "login", "Login berhasil")
                 time.sleep(0.8)
                 return u
-            else:
-                msg_error("Kredensial salah atau akun tidak ditemukan.")
-                log_activity(identifier, "login_gagal", "Password salah")
-                pause()
-                return None
+            reason = "Password salah"
+            break
 
+    remaining = _record_failure(key)
     msg_error("Kredensial salah atau akun tidak ditemukan.")
-    log_activity(identifier, "login_gagal", "Username/email tidak ditemukan")
+    log_activity(identifier, "login_gagal", reason)
+    if remaining > 0:
+        msg_info(f"Sisa percobaan: {remaining}")
+    else:
+        msg_error(f"Akun dikunci selama {LOCKOUT_SECONDS} detik.")
+        log_activity(identifier, "login_dikunci", f"Gagal {MAX_LOGIN_ATTEMPTS}x berturut-turut")
     pause()
     return None
