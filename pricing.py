@@ -7,12 +7,15 @@ from config import (
     load_json, save_json, format_currency, psychological_round,
     select_continent_filter, validate_number, log_activity
 )
+from ui import (
+    Theme, clear_screen, print_banner, draw_box,
+    prompt_input, msg_success, msg_error, pause
+)
 
 # ==============================================================================
 # MODUL 3: KALKULATOR HARGA REGIONAL MULTI-VARIABEL PER BENUA (D4)
 # ==============================================================================
 def compute_region_price(base_usd: float, code: str, region_data: dict) -> dict:
-    """Menghitung rekomendasi harga regional untuk satu negara secara terisolasi."""
     w_ppp, w_inc, w_cos, w_inf = 0.45, 0.30, 0.15, 0.10
 
     if code == "US":
@@ -48,24 +51,41 @@ def compute_region_price(base_usd: float, code: str, region_data: dict) -> dict:
     }
 
 def calculate_regional_pricing(current_user: dict):
+    clear_screen()
+    print_banner("MULTI-VARIABLE REGIONAL PRICING", user_info=current_user["username"])
     econ_data = load_json(DB_ECONOMY_CACHE, DEFAULT_ECONOMY_DATA)
-    print("\n--- KALKULATOR HARGA REGIONAL MULTI-VARIABEL ---")
-    game_title = input("Nama Judul Game        : ").strip() or "Untitled Game"
+
+    draw_box(
+        "KALKULATOR HARGA REGIONAL STEAM",
+        [
+            f"{Theme.GRAY}Bobot Formula: PPP (45%) + Income (30%) + Cost of Living (15%) + Inflasi (10%){Theme.RESET}"
+        ],
+        width=82
+    )
+
+    game_title = prompt_input("Nama Judul Game         : ") or "Untitled Game"
     is_valid, base_usd = validate_number(
-        input("Harga Dasar USD (mis. 29.99): ").strip(), min_val=0.01
+        prompt_input("Harga Dasar USD (29.99) : "), min_val=0.01
     )
     if not is_valid:
-        print("[!] Harga USD harus berupa angka positif.")
+        msg_error("Harga USD harus berupa angka positif.")
+        pause()
         return
 
     selected_cont = select_continent_filter()
     results = []
 
-    print("\n" + "=" * 112)
-    print(f"REKOMENDASI HARGA REGIONAL: {game_title.upper()} | Base: ${base_usd:.2f} USD | Filter: {selected_cont}")
-    print("=" * 112)
-    print(f"{'REGION':<24} {'BENUA':<14} {'REKOMENDASI':<18} {'SETARA USD':<12} {'DISKON REG':<12} {'STEAM STD':<18}")
-    print("-" * 112)
+    B = Theme.BLUE + Theme.BOLD
+    W = Theme.WHITE + Theme.BOLD
+    C = Theme.CYAN
+    R = Theme.RESET
+
+    print(f"\n{B}╔{'═' * 110}╗{R}")
+    title_bar = f" REKOMENDASI HARGA: {game_title.upper()} | Base: ${base_usd:.2f} USD | Filter: {selected_cont}"
+    print(f"{B}║{R}{W}{title_bar:<110}{R}{B}║{R}")
+    print(f"{B}╠{'═' * 110}╣{R}")
+    print(f"{B}║{R} {W}{'REGION':<24} {'BENUA':<14} {'REKOMENDASI':<18} {'SETARA USD':<12} {'DISKON REG':<12} {'STEAM STD':<18}{R}      {B}║{R}")
+    print(f"{B}╟{'─' * 110}╢{R}")
 
     ordered_continents = ["Asia", "Amerika", "Eropa", "Timur Tengah"] if selected_cont == "Semua Benua" else [selected_cont]
 
@@ -81,8 +101,13 @@ def calculate_regional_pricing(current_user: dict):
             region_label = f"{item['region_name']} ({code})"
             rec_str = format_currency(item["recommended_local"], item["currency"], item["symbol"])
             steam_str = format_currency(item["steam_ref_local"], item["currency"], item["symbol"])
-            print(f"{region_label:<24} {cont_name:<14} {rec_str:<18} ${item['recommended_usd']:<11.2f} "
-                  f"{item['discount_percent']:>+6.1f}%     {steam_str:<18}")
+            disc_color = Theme.GREEN if item["discount_percent"] < 0 else (Theme.YELLOW if item["discount_percent"] == 0 else Theme.RED)
+
+            print(
+                f"{B}║{R} {W}{region_label:<24}{R} {C}{cont_name:<14}{R} {Theme.GREEN}{rec_str:<18}{R} "
+                f"${item['recommended_usd']:<11.2f} {disc_color}{item['discount_percent']:>+6.1f}%{R}     "
+                f"{Theme.GRAY}{steam_str:<18}{R}      {B}║{R}"
+            )
 
             results.append({
                 "region_code": item["region_code"],
@@ -96,29 +121,29 @@ def calculate_regional_pricing(current_user: dict):
 
         if cont_discounts and selected_cont == "Semua Benua":
             avg_disc = sum(cont_discounts) / len(cont_discounts)
-            print(f"   >> Rata-rata penyesuaian harga benua {cont_name}: {avg_disc:+.1f}%")
-            print("-" * 112)
+            avg_text = f"   >> Rata-rata penyesuaian harga benua {cont_name}: {avg_disc:+.1f}%"
+            print(f"{B}║{R}{C}{avg_text:<110}{R}{B}║{R}")
+            print(f"{B}╟{'─' * 110}╢{R}")
 
-    print("=" * 112)
+    print(f"{B}╚{'═' * 110}╝{R}")
 
     history = load_json(DB_HISTORY_FILE, [])
-    record = {
+    history.append({
         "timestamp": datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
         "user": current_user["username"],
         "game_title": game_title,
         "base_usd": base_usd,
         "continent_filter": selected_cont,
         "recommendations": results
-    }
-    history.append(record)
+    })
     save_json(DB_HISTORY_FILE, history)
     log_activity(
         current_user["username"], "hitung_harga",
         f"{game_title} | base ${base_usd:.2f} | filter {selected_cont}"
     )
-    print("[+] Hasil perhitungan otomatis tersimpan ke riwayat (d4_riwayat_rekomendasi.json).")
+    msg_success("Hasil perhitungan otomatis tersimpan ke d4_riwayat_rekomendasi.json.")
 
-    export_opt = input("Ekspor hasil ini ke file CSV sekarang? (y/n): ").strip().lower()
+    export_opt = prompt_input("Ekspor hasil ini ke file CSV sekarang? (y/n): ").lower()
     if export_opt == 'y':
         safe_name = "".join(c if c.isalnum() else "_" for c in game_title)
         csv_filename = f"regioval_{safe_name}_{int(time.time())}.csv"
@@ -130,4 +155,6 @@ def calculate_regional_pricing(current_user: dict):
             writer.writeheader()
             writer.writerows(results)
         log_activity(current_user["username"], "export_csv", f"Ekspor CSV {csv_filename}")
-        print(f"[+] Berhasil diekspor ke: {csv_filename}")
+        msg_success(f"Berhasil diekspor ke: {csv_filename}")
+
+    pause()
