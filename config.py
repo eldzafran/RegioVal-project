@@ -361,10 +361,14 @@ def view_activity_log(username: str = None, limit: int = 20) -> list:
     return logs[-limit:]
 
 def select_continent_filter() -> str:
-    print("\nFilter Wilayah / Benua:")
-    for idx, cont in enumerate(CONTINENTS, 1):
-        print(f"  {idx}. {cont}")
-    choice = input(f"Pilih wilayah [1-{len(CONTINENTS)}, default=1]: ").strip()
+    from ui import draw_box, prompt_input, Theme
+    rows = [
+        f"{Theme.CYAN}[{idx}]{Theme.RESET} {Theme.WHITE}{cont}{Theme.RESET}"
+        for idx, cont in enumerate(CONTINENTS, 1)
+    ]
+    print()
+    draw_box("FILTER WILAYAH / BENUA", rows, width=48, footer="Default: [1] Semua Benua")
+    choice = prompt_input(f"Pilih wilayah [1-{len(CONTINENTS)}]: ")
     if choice.isdigit() and 1 <= int(choice) <= len(CONTINENTS):
         return CONTINENTS[int(choice) - 1]
     return "Semua Benua"
