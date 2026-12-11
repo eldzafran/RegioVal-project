@@ -2,19 +2,24 @@ import sys
 
 from config import (
     DB_USERS_FILE, DB_ECONOMY_CACHE, DB_HISTORY_FILE, DEFAULT_ECONOMY_DATA,
-    load_json, save_json, format_currency, validate_number,
+    load_json, format_currency, validate_number,
     backup_json, list_backups, restore_json, log_activity, view_activity_log
 )
 from auth import register_cli, login_cli
 from economy import sync_economy_data, view_economy_indicators
-from pricing import calculate_regional_pricing
+from pricing import (
+    calculate_regional_pricing,
+    view_history,
+    delete_all_user_history,
+    compare_history_calculations
+)
 from ui import (
     Theme, clear_screen, print_banner, draw_box,
     prompt_input, msg_success, msg_error, msg_info, pause
 )
 
 # ==============================================================================
-# MODUL 4: SIMULASI ELASTISITAS HARGA & RIWAYAT
+# MODUL 4: SIMULASI ELASTISITAS HARGA
 # ==============================================================================
 def elasticity_simulation(user: dict):
     clear_screen()
@@ -67,36 +72,6 @@ def elasticity_simulation(user: dict):
     )
 
     log_activity(user["username"], "simulasi_elastisitas", f"Simulasi region {code}: {current_price} -> {new_price}")
-    pause()
-
-def view_history(current_user: dict):
-    clear_screen()
-    print_banner("CALCULATION HISTORY ARCHIVE", user_info=current_user["username"])
-    history = load_json(DB_HISTORY_FILE, [])
-    user_hist = [h for h in history if h.get("user") == current_user["username"]]
-
-    if not user_hist:
-        draw_box("RIWAYAT PERHITUNGAN HARGA", [f"{Theme.GRAY}Belum ada riwayat perhitungan tersimpan.{Theme.RESET}"], width=76)
-        pause()
-        return
-
-    rows = []
-    for idx, item in enumerate(user_hist, 1):
-        filter_info = item.get("continent_filter", "Semua Benua")
-        rows.append(
-            f"{Theme.CYAN}[{idx}]{Theme.RESET} {Theme.WHITE}{item['game_title']}{Theme.RESET} "
-            f"(Base: ${item['base_usd']:.2f} | {filter_info}) {Theme.GRAY}[{item['timestamp']}]{Theme.RESET}"
-        )
-        sample_recs = item["recommendations"][:3]
-        summary_str = ", ".join(
-            f"{r['region_code']}: {r['currency']} {r['recommended_local']:,.0f} ({r['discount_percent']:+.1f}%)"
-            for r in sample_recs
-        )
-        rows.append(f"    {Theme.GREEN}↳ {summary_str}{Theme.RESET}")
-        if idx < len(user_hist):
-            rows.append("---")
-
-    draw_box(f"RIWAYAT PERHITUNGAN ({len(user_hist)} ENTRI)", rows, width=86)
     pause()
 
 # ==============================================================================
@@ -161,39 +136,6 @@ def backup_restore_menu(user: dict):
 
     pause()
 
-def delete_history_menu(user: dict):
-    clear_screen()
-    print_banner("PURGE CALCULATION HISTORY", user_info=user["username"])
-    history = load_json(DB_HISTORY_FILE, [])
-    user_hist = [h for h in history if h.get("user") == user["username"]]
-
-    if not user_hist:
-        msg_info("Tidak ada riwayat perhitungan untuk dihapus.")
-        pause()
-        return
-
-    draw_box(
-        "KONFIRMASI PENGHAPUSAN DATA",
-        [
-            f"{Theme.YELLOW}Anda akan menghapus {len(user_hist)} entri riwayat milik '{user['username']}'.{Theme.RESET}",
-            f"{Theme.GRAY}Sistem otomatis membuat salinan backup di folder 'backups/'.{Theme.RESET}"
-        ],
-        width=66
-    )
-    confirm = prompt_input("Yakin ingin menghapus? (y/n): ").lower()
-    if confirm != "y":
-        msg_info("Penghapusan dibatalkan.")
-        pause()
-        return
-
-    backup_json(DB_HISTORY_FILE)
-    remaining = [h for h in history if h.get("user") != user["username"]]
-    save_json(DB_HISTORY_FILE, remaining)
-    removed = len(history) - len(remaining)
-    log_activity(user["username"], "hapus_data", f"Menghapus {removed} entri riwayat perhitungan")
-    msg_success(f"{removed} entri riwayat berhasil dihapus.")
-    pause()
-
 def show_activity_log(user: dict):
     clear_screen()
     print_banner("USER AUDIT & ACTIVITY LOG", user_info=user["username"])
@@ -223,21 +165,22 @@ def dashboard_cli(user: dict):
         print_banner(f"REGIOVAL CLI ENGINE ({total_regions} GLOBAL REGIONS)", user_info=user["username"])
 
         menu_rows = [
-            f"{Theme.CYAN}[1]{Theme.RESET} {Theme.WHITE}Hitung Rekomendasi Harga Regional{Theme.RESET}  {Theme.GRAY}(Filter Benua & Export CSV){Theme.RESET}",
+            f"{Theme.CYAN}[1]{Theme.RESET} {Theme.WHITE}Hitung Rekomendasi Harga Regional{Theme.RESET}  {Theme.GRAY}(Custom Bobot, Net Rev, CSV){Theme.RESET}",
             f"{Theme.CYAN}[2]{Theme.RESET} {Theme.WHITE}Simulasi Elastisitas Harga (PED){Theme.RESET}   {Theme.GRAY}(Proyeksi Unit & Revenue){Theme.RESET}",
             f"{Theme.CYAN}[3]{Theme.RESET} {Theme.WHITE}Lihat Indikator Ekonomi & Kurs{Theme.RESET}     {Theme.GRAY}(PPP, Income, Cost, Inflasi){Theme.RESET}",
             f"{Theme.CYAN}[4]{Theme.RESET} {Theme.WHITE}Sinkronisasi Kurs & World Bank API{Theme.RESET} {Theme.GRAY}(Update Data Live){Theme.RESET}",
             "---",
-            f"{Theme.CYAN}[5]{Theme.RESET} {Theme.WHITE}Lihat Riwayat Perhitungan{Theme.RESET}",
-            f"{Theme.CYAN}[6]{Theme.RESET} {Theme.WHITE}Backup & Restore Data JSON{Theme.RESET}",
-            f"{Theme.CYAN}[7]{Theme.RESET} {Theme.WHITE}Hapus Riwayat Perhitungan Saya{Theme.RESET}",
-            f"{Theme.CYAN}[8]{Theme.RESET} {Theme.WHITE}Lihat Log Aktivitas Saya{Theme.RESET}",
+            f"{Theme.CYAN}[5]{Theme.RESET} {Theme.WHITE}Riwayat Perhitungan (Detail / Ekspor / Hapus){Theme.RESET}",
+            f"{Theme.CYAN}[6]{Theme.RESET} {Theme.WHITE}Bandingkan Dua Hasil Perhitungan{Theme.RESET}",
+            f"{Theme.CYAN}[7]{Theme.RESET} {Theme.WHITE}Backup & Restore Data JSON{Theme.RESET}",
+            f"{Theme.CYAN}[8]{Theme.RESET} {Theme.WHITE}Hapus Semua Riwayat Perhitungan Saya{Theme.RESET}",
+            f"{Theme.CYAN}[9]{Theme.RESET} {Theme.WHITE}Lihat Log Aktivitas Saya{Theme.RESET}",
             "---",
             f"{Theme.RED}[0]{Theme.RESET} {Theme.WHITE}Logout dari Sesi{Theme.RESET}"
         ]
-        draw_box("DASHBOARD UTAMA PUBLISHER", menu_rows, width=72, footer="Navigasi: Ketik angka 0-8 lalu tekan Enter")
+        draw_box("DASHBOARD UTAMA PUBLISHER", menu_rows, width=76, footer="Navigasi: Ketik angka 0-9 lalu tekan Enter")
 
-        choice = prompt_input("Pilih menu [0-8]: ")
+        choice = prompt_input("Pilih menu [0-9]: ")
         if choice == "1":
             calculate_regional_pricing(user)
         elif choice == "2":
@@ -249,10 +192,12 @@ def dashboard_cli(user: dict):
         elif choice == "5":
             view_history(user)
         elif choice == "6":
-            backup_restore_menu(user)
+            compare_history_calculations(user)
         elif choice == "7":
-            delete_history_menu(user)
+            backup_restore_menu(user)
         elif choice == "8":
+            delete_all_user_history(user)
+        elif choice == "9":
             show_activity_log(user)
         elif choice == "0":
             log_activity(user["username"], "logout", "Logout dari sesi")
@@ -274,7 +219,7 @@ def main():
             "---",
             f"{Theme.RED}[0]{Theme.RESET} {Theme.WHITE}Keluar dari Aplikasi{Theme.RESET}"
         ]
-        draw_box("PORTAL AUTENTIKASI", welcome_rows, width=66, footer="RegioVal CLI v2.3 • Pure Python Terminal UI")
+        draw_box("PORTAL AUTENTIKASI", welcome_rows, width=66, footer="RegioVal CLI v2.4 • Pure Python Terminal UI")
 
         choice = prompt_input("Pilih opsi [0-2]: ")
         if choice == "1":
