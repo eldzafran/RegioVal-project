@@ -5,15 +5,14 @@ from config import (
     load_json, save_json, format_currency, validate_number,
     backup_json, list_backups, restore_json, log_activity, view_activity_log
 )
-from auth import (
-    register_cli, login_cli, sync_economy_data, view_economy_indicators
-)
+from auth import register_cli, login_cli
+from economy import sync_economy_data, view_economy_indicators
 from pricing import calculate_regional_pricing
 
 # ==============================================================================
 # MODUL 4: SIMULASI ELASTISITAS HARGA & RIWAYAT
 # ==============================================================================
-def elasticity_simulation():
+def elasticity_simulation(user: dict):
     econ_data = load_json(DB_ECONOMY_CACHE, DEFAULT_ECONOMY_DATA)
     print("\n--- SIMULASI ELASTISITAS PERMINTAAN REGIONAL ---")
     print("Daftar Kode Region Tersedia:")
@@ -27,12 +26,19 @@ def elasticity_simulation():
         return
 
     reg = econ_data["regions"][code]
-    try:
-        current_price = float(input(f"Harga saat ini ({reg['currency']}): ").strip())
-        new_price = float(input(f"Harga simulasi baru ({reg['currency']}): ").strip())
-        base_units = int(input("Estimasi unit terjual per bulan saat ini: ").strip())
-    except ValueError:
-        print("[!] Input angka tidak valid.")
+
+    valid_cur, current_price = validate_number(
+        input(f"Harga saat ini ({reg['currency']}): ").strip(), min_val=0.01
+    )
+    valid_new, new_price = validate_number(
+        input(f"Harga simulasi baru ({reg['currency']}): ").strip(), min_val=0.01
+    )
+    valid_unit, base_units = validate_number(
+        input("Estimasi unit terjual per bulan saat ini: ").strip(), min_val=1, allow_float=False
+    )
+
+    if not (valid_cur and valid_new and valid_unit):
+        print("[!] Input angka tidak valid (harga harus > 0 dan unit minimal 1).")
         return
 
     ped = -1.45
@@ -52,6 +58,8 @@ def elasticity_simulation():
     print(f"Pendapatan Awal     : {format_currency(old_rev, reg['currency'], reg['symbol'])}")
     print(f"Proyeksi Pendapatan : {format_currency(new_rev, reg['currency'], reg['symbol'])} ({rev_diff_pct:+.1f}%)")
     print("-" * 65)
+
+    log_activity(user["username"], "simulasi_elastisitas", f"Simulasi region {code}: {current_price} -> {new_price}")
 
 def view_history(current_user: dict):
     history = load_json(DB_HISTORY_FILE, [])
@@ -109,7 +117,9 @@ def backup_restore_menu(user: dict):
         print("Daftar backup tersedia (terbaru di atas):")
         for i, b in enumerate(backups, 1):
             print(f"  {i}. {b}")
-        is_valid, idx = validate_number(input("Pilih nomor backup: ").strip(), min_val=1, max_val=len(backups), allow_float=False)
+        is_valid, idx = validate_number(
+            input("Pilih nomor backup: ").strip(), min_val=1, max_val=len(backups), allow_float=False
+        )
         if not is_valid:
             print("[!] Pilihan tidak valid.")
             return
@@ -137,7 +147,7 @@ def delete_history_menu(user: dict):
         print("[*] Dibatalkan.")
         return
 
-    backup_json(DB_HISTORY_FILE)  # safety net sebelum menghapus
+    backup_json(DB_HISTORY_FILE)
     remaining = [h for h in history if h.get("user") != user["username"]]
     save_json(DB_HISTORY_FILE, remaining)
     removed = len(history) - len(remaining)
@@ -158,9 +168,12 @@ def show_activity_log(user: dict):
 # LOOP MENU UTAMA (CLI)
 # ==============================================================================
 def dashboard_cli(user: dict):
+    econ_data = load_json(DB_ECONOMY_CACHE, DEFAULT_ECONOMY_DATA)
+    total_regions = len(econ_data.get("regions", {}))
+
     while True:
         print("\n" + "=" * 58)
-        print(f" REGIOVAL CLI ENGINE (12 REGIONS) | User: {user['username']}")
+        print(f" REGIOVAL CLI ENGINE ({total_regions} REGIONS) | User: {user['username']}")
         print("=" * 58)
         print("1. Hitung Rekomendasi Harga Regional (Filter Benua)")
         print("2. Simulasi Elastisitas Harga & Pendapatan")
@@ -177,11 +190,11 @@ def dashboard_cli(user: dict):
         if choice == "1":
             calculate_regional_pricing(user)
         elif choice == "2":
-            elasticity_simulation()
+            elasticity_simulation(user)
         elif choice == "3":
             view_economy_indicators()
         elif choice == "4":
-            sync_economy_data()
+            sync_economy_data(user["username"])
         elif choice == "5":
             view_history(user)
         elif choice == "6":
@@ -198,6 +211,7 @@ def dashboard_cli(user: dict):
             print("[!] Pilihan tidak tersedia.")
 
 def main():
+    print("RegioVal CLI Initializing...")
     load_json(DB_ECONOMY_CACHE, DEFAULT_ECONOMY_DATA)
     while True:
         print("\n" + "=" * 48)
