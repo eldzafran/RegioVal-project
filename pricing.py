@@ -4,7 +4,7 @@ from datetime import datetime
 
 from config import (
     DB_ECONOMY_CACHE, DB_HISTORY_FILE, DEFAULT_ECONOMY_DATA,
-    load_json, save_json, format_currency, psychological_round,
+    load_json, save_json, format_currency, psychological_round, fit_text,
     select_continent_filter, validate_number, backup_json, log_activity
 )
 from ui import (
@@ -49,7 +49,7 @@ def compute_region_price(
     code: str,
     region_data: dict,
     weights: tuple = (0.45, 0.30, 0.15, 0.10),
-    max_discount_pct: float = 85.0,
+    max_discount_pct: float = 75.0,
     store_fee_pct: float = 30.0,
     tax_pct: float = 10.0
 ) -> dict:
@@ -157,18 +157,18 @@ def calculate_regional_pricing(current_user: dict):
     R = Theme.RESET
 
     w_label = f"{int(weights[0]*100)}/{int(weights[1]*100)}/{int(weights[2]*100)}/{int(weights[3]*100)}"
-    print(f"\n{B}╔{'═' * 124}╗{R}")
+    print(f"\n{B}╔{'═' * 126}╗{R}")
     title_bar = (
         f" REKOMENDASI: {game_title.upper()} | Base: ${base_usd:.2f} | Bobot: {w_label} | "
         f"Max Disc: {max_disc:.0f}% | Fee+Tax: {store_fee:.0f}%+{tax_rate:.0f}%"
     )
-    print(f"{B}║{R}{W}{title_bar:<124}{R}{B}║{R}")
-    print(f"{B}╠{'═' * 124}╣{R}")
+    print(f"{B}║{R}{W}{title_bar:<126}{R}{B}║{R}")
+    print(f"{B}╠{'═' * 126}╣{R}")
     print(
-        f"{B}║{R} {W}{'REGION':<22} {'BENUA':<13} {'HARGA LOKAL':<17} {'SETARA':<10} "
+        f"{B}║{R} {W}{'REGION':<24} {'BENUA':<13} {'HARGA LOKAL':<17} {'SETARA':<10} "
         f"{'DISKON':<9} {'NET (LOKAL)':<17} {'NET USD':<10} {'STEAM STD':<16}{R}  {B}║{R}"
     )
-    print(f"{B}╟{'─' * 124}╢{R}")
+    print(f"{B}╟{'─' * 126}╢{R}")
 
     ordered_continents = ["Asia", "Amerika", "Eropa", "Timur Tengah"] if selected_cont == "Semua Benua" else [selected_cont]
 
@@ -187,15 +187,15 @@ def calculate_regional_pricing(current_user: dict):
             )
             cont_discounts.append(item["discount_percent"])
 
-            region_label = f"{item['region_name']} ({code})"
+            region_label = fit_text(f"{item['region_name']} ({code})", 24)
             rec_str = format_currency(item["recommended_local"], item["currency"], item["symbol"])
             net_str = format_currency(item["net_local"], item["currency"], item["symbol"])
             steam_str = format_currency(item["steam_ref_local"], item["currency"], item["symbol"])
             disc_color = Theme.GREEN if item["discount_percent"] < 0 else (Theme.YELLOW if item["discount_percent"] == 0 else Theme.RED)
 
             print(
-                f"{B}║{R} {W}{region_label:<22}{R} {C}{cont_name:<13}{R} {Theme.GREEN}{rec_str:<17}{R} "
-                f"${item['recommended_usd']:<9.2f} {disc_color}{item['discount_percent']:>+6.1f}%{R}  "
+                f"{B}║{R} {W}{region_label:<24}{R} {C}{cont_name:<13}{R} {Theme.GREEN}{rec_str:<17}{R} "
+                f"${item['recommended_usd']:<9.2f} {disc_color}{item['discount_percent']:>+7.1f}%{R}  "
                 f"{Theme.CYAN}{net_str:<17}{R} ${item['net_usd']:<9.2f} {Theme.GRAY}{steam_str:<16}{R}  {B}║{R}"
             )
 
@@ -215,10 +215,10 @@ def calculate_regional_pricing(current_user: dict):
         if cont_discounts and selected_cont == "Semua Benua":
             avg_disc = sum(cont_discounts) / len(cont_discounts)
             avg_text = f"   >> Rata-rata penyesuaian harga benua {cont_name}: {avg_disc:+.1f}%"
-            print(f"{B}║{R}{C}{avg_text:<124}{R}{B}║{R}")
-            print(f"{B}╟{'─' * 124}╢{R}")
+            print(f"{B}║{R}{C}{avg_text:<126}{R}{B}║{R}")
+            print(f"{B}╟{'─' * 126}╢{R}")
 
-    print(f"{B}╚{'═' * 124}╝{R}")
+    print(f"{B}╚{'═' * 126}╝{R}")
 
     history = load_json(DB_HISTORY_FILE, [])
     record = {
@@ -289,7 +289,7 @@ def _display_history_detail(item: dict):
     print(f"{B}║{R}{W}{head:<108}{R}{B}║{R}")
     print(f"{B}║{R}{C}{sub:<108}{R}{B}║{R}")
     print(f"{B}╠{'═' * 108}╣{R}")
-    print(f"{B}║{R} {W}{'REGION':<24} {'BENUA':<14} {'HARGA LOKAL':<18} {'SETARA USD':<12} {'DISKON':<10} {'NET USD':<12}{R}              {B}║{R}")
+    print(f"{B}║{R} {W}{'REGION':<24} {'BENUA':<14} {'HARGA LOKAL':<18} {'SETARA USD':<12} {'DISKON':<10} {'NET USD':<12}{R}            {B}║{R}")
     print(f"{B}╟{'─' * 108}╢{R}")
 
     for r in item.get("recommendations", []):
@@ -297,10 +297,10 @@ def _display_history_detail(item: dict):
         rec_str = format_currency(r["recommended_local"], r["currency"], sym) if sym else f"{r['currency']} {r['recommended_local']:,.2f}"
         net_usd = r.get("net_usd", round(r["recommended_usd"] * 0.63, 2))
         disc_color = Theme.GREEN if r["discount_percent"] < 0 else Theme.YELLOW
-        label = f"{r['region_name']} ({r['region_code']})"
+        label = fit_text(f"{r['region_name']} ({r['region_code']})", 24)
         print(
             f"{B}║{R} {W}{label:<24}{R} {C}{r.get('continent', '-'):<14}{R} {Theme.GREEN}{rec_str:<18}{R} "
-            f"${r['recommended_usd']:<11.2f} {disc_color}{r['discount_percent']:>+6.1f}%{R}   ${net_usd:<11.2f}              {B}║{R}"
+            f"${r['recommended_usd']:<11.2f} {disc_color}{r['discount_percent']:>+7.1f}%{R}   ${net_usd:<11.2f}            {B}║{R}"
         )
 
     print(f"{B}╚{'═' * 108}╝{R}")
@@ -465,7 +465,7 @@ def compare_history_calculations(current_user: dict):
     print(f"{B}╠{'═' * 116}╣{R}")
     print(
         f"{B}║{R} {W}{'REGION':<22} {'HARGA [1]':<18} {'USD [1]':<10} {'HARGA [2]':<18} "
-        f"{'USD [2]':<10} {'SELISIH USD':<13} {'SELISIH DISC':<13}{R}   {B}║{R}"
+        f"{'USD [2]':<10} {'SELISIH USD':<13} {'SELISIH DISC':<13}{R}     {B}║{R}"
     )
     print(f"{B}╟{'─' * 116}╢{R}")
 
@@ -479,12 +479,12 @@ def compare_history_calculations(current_user: dict):
         diff_usd = r2["recommended_usd"] - r1["recommended_usd"]
         diff_disc = r2["discount_percent"] - r1["discount_percent"]
         diff_color = Theme.GREEN if diff_usd < 0 else (Theme.RED if diff_usd > 0 else Theme.GRAY)
-        label = f"{r1['region_name']} ({code})"
+        label = fit_text(f"{r1['region_name']} ({code})", 22)
 
         print(
             f"{B}║{R} {W}{label:<22}{R} {C}{p1_str:<18}{R} ${r1['recommended_usd']:<9.2f} "
             f"{C}{p2_str:<18}{R} ${r2['recommended_usd']:<9.2f} "
-            f"{diff_color}${diff_usd:>+9.2f}    {diff_disc:>+7.1f}%{R}        {B}║{R}"
+            f"{diff_color}${diff_usd:>+9.2f}    {diff_disc:>+7.1f}%{R}          {B}║{R}"
         )
 
     print(f"{B}╚{'═' * 116}╝{R}")

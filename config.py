@@ -1,5 +1,6 @@
 import os
 import re
+import math
 import json
 import shutil
 import secrets
@@ -50,7 +51,7 @@ DEFAULT_ECONOMY_DATA = {
             "name": "Jepang",
             "continent": "Asia",
             "currency": "JPY",
-            "symbol": "¥",
+            "symbol": "JP¥",
             "rate_usd": 152.0,
             "ppp_index": 0.85,
             "income_index": 0.88,
@@ -74,7 +75,7 @@ DEFAULT_ECONOMY_DATA = {
             "name": "Tiongkok",
             "continent": "Asia",
             "currency": "CNY",
-            "symbol": "¥",
+            "symbol": "CN¥",
             "rate_usd": 7.25,
             "ppp_index": 0.66,
             "income_index": 0.64,
@@ -171,7 +172,7 @@ DEFAULT_ECONOMY_DATA = {
             "name": "Meksiko",
             "continent": "Amerika",
             "currency": "MXN",
-            "symbol": "$",
+            "symbol": "MX$",
             "rate_usd": 20.1,
             "ppp_index": 0.62,
             "income_index": 0.58,
@@ -238,6 +239,8 @@ def validate_number(raw_value, min_val=None, max_val=None, allow_float: bool = T
         number = float(text) if allow_float else int(text)
     except (TypeError, ValueError):
         return False, None
+    if not math.isfinite(number):  # tolak nan / inf / 1e999
+        return False, None
     if min_val is not None and number < min_val:
         return False, None
     if max_val is not None and number > max_val:
@@ -289,12 +292,13 @@ def format_currency(amount: float, currency: str, symbol: str) -> str:
 def psychological_round(amount: float, currency: str) -> float:
     """Pembulatan psikologis harga ala Steam."""
     if currency == "IDR":
-        thousands = round(amount / 1000)
-        if thousands > 10:
-            rem = thousands % 10
-            if rem in [8, 0]:
-                thousands = (thousands // 10) * 10 - 1
-        return float(max(thousands * 1000, 1000))
+        if amount < 10000:
+            # harga kecil: cukup bulatkan ke ribuan terdekat
+            return float(max(math.floor(amount / 1000 + 0.5) * 1000, 1000))
+        # harga normal: pilih harga berakhiran 9.000 yang terdekat
+        # (mis. 116.000 -> 119.000, 240.000 -> 239.000, 398.000 -> 399.000)
+        tier = math.floor((amount + 1000) / 10000 + 0.5) * 10000 - 1000
+        return float(max(tier, 9000))
     elif currency == "KRW":
         return float(max(round(amount / 100) * 100, 100))
     elif currency in ["ARS", "JPY"]:
@@ -307,9 +311,6 @@ def psychological_round(amount: float, currency: str) -> float:
     elif currency == "THB":
         whole = int(round(amount))
         return float(max(whole - 1 if whole % 10 == 0 else whole, 9))
-    elif currency == "MXN":
-        whole = int(round(amount))
-        return max(whole - 0.01, 0.99)
     else:
         whole = int(round(amount))
         return max(whole - 0.01, 0.99)
@@ -362,6 +363,10 @@ def view_activity_log(username: str = None, limit: int = 20) -> list:
     if username:
         logs = [l for l in logs if l.get("username") == username]
     return logs[-limit:]
+
+def fit_text(text: str, width: int) -> str:
+    """Potong teks agar muat di kolom tabel (menambah '…' jika terpotong)."""
+    return text if len(text) <= width else text[:width - 1] + "…"
 
 def select_continent_filter() -> str:
     from ui import draw_box, prompt_input, Theme
