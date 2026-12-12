@@ -15,7 +15,7 @@ from ui import (
 # MODUL 2: AUTO-INGESTION KURS & WORLD BANK API (D3)
 # ==============================================================================
 def fetch_json_api(url: str, timeout: int = 10):
-    req = urllib.request.Request(url, headers={'User-Agent': 'RegioVal-CLI/2.3'})
+    req = urllib.request.Request(url, headers={'User-Agent': 'RegioVal-CLI/2.4'})
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return json.loads(resp.read().decode('utf-8'))
 
@@ -124,7 +124,7 @@ def view_economy_indicators(username: str = "User"):
     src = f" Sumber: {econ_data.get('source', 'Cached Dataset')}"
     print(f"{B}║{R}{C}{src:<103}{R}{B}║{R}")
     print(f"{B}╠{'═' * 103}╣{R}")
-    print(f"{B}║{R} {W}{'KODE':<5} {'NEGARA':<20} {'BENUA':<14} {'KURS/USD':<12} {'PPP':<7} {'INCOME':<8} {'COST':<7} {'INFLASI':<8}{R}          {B}║{R}")
+    print(f"{B}║{R} {W}{'KODE':<5} {'NEGARA':<20} {'BENUA':<14} {'KURS/USD':<12} {'PPP':<7} {'INCOME':<8} {'COST':<7} {'INFLASI':<8}{R}              {B}║{R}")
     print(f"{B}╟{'─' * 103}╢{R}")
 
     for code, r in econ_data["regions"].items():
@@ -136,9 +136,9 @@ def view_economy_indicators(username: str = "User"):
         row_str = (
             f" {C}{code:<5}{R} {W}{r['name']:<20}{R} {cont:<14} {r['rate_usd']:<12,.2f} "
             f"{r['ppp_index']:<7.2f} {r['income_index']:<8.2f} {r['cost_living']:<7.2f} "
-            f"{inf_color}{inf_pct:<6.1f}%{R}"
+            f"{inf_color}{f'{inf_pct:.1f}%':<7}{R}"
         )
-        print(f"{B}║{R}{row_str}           {B}║{R}")
+        print(f"{B}║{R}{row_str}               {B}║{R}")
 
     print(f"{B}╚{'═' * 103}╝{R}")
     pause()

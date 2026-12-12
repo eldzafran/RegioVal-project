@@ -59,5 +59,33 @@ class TestRegioValEngine(unittest.TestCase):
         # 99.99 * 0.9 * 0.7 = 62.99
         self.assertAlmostEqual(res["net_usd"], 62.99, places=1)
 
+    def test_reject_nan_and_inf(self):
+        for bad in ["nan", "inf", "-inf", "1e999"]:
+            valid, _ = validate_number(bad, min_val=0.01)
+            self.assertFalse(valid, bad)
+
+    def test_idr_rounding_edge_cases(self):
+        self.assertEqual(psychological_round(398000, "IDR"), 399000.0)
+        self.assertEqual(psychological_round(400000, "IDR"), 399000.0)
+        self.assertEqual(psychological_round(297000, "IDR"), 299000.0)
+        self.assertEqual(psychological_round(116000, "IDR"), 119000.0)
+        self.assertEqual(psychological_round(399000, "IDR"), 399000.0)
+        self.assertEqual(psychological_round(4600, "IDR"), 5000.0)
+
+    def test_idr_prices_end_in_9000(self):
+        for raw in range(10000, 1200000, 7300):
+            price = psychological_round(raw, "IDR")
+            self.assertEqual(int(price) % 10000, 9000, raw)
+
+    def test_max_discount_cap_is_tight(self):
+        vn_data = DEFAULT_ECONOMY_DATA["regions"]["VN"]
+        res = compute_region_price(30.00, "VN", vn_data, max_discount_pct=20.0)
+        self.assertGreaterEqual(res["discount_percent"], -21.0)
+
+    def test_default_discount_cap_matches_ui(self):
+        import inspect
+        default = inspect.signature(compute_region_price).parameters["max_discount_pct"].default
+        self.assertEqual(default, 75.0)
+
 if __name__ == "__main__":
     unittest.main()
