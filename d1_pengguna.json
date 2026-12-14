@@ -4,5 +4,12 @@
     "email": "razan@gmail.com",
     "password_hash": "1114369a6d724e075048130120d55227e2239fff575fdeb7cfefc16db5e51a6c",
     "created_at": "2026-12-03 18:08:59"
+  },
+  {
+    "username": "el",
+    "email": "razan21@gmail.com",
+    "password_hash": "2be32f3e1464d8c6a27e2fc9b2ef25a7cf47b6abf9b7357deff859e291e4ded0",
+    "salt": "efc892d68dfdc2d26ea7181e12c85011",
+    "created_at": "2026-12-14 11:01:00"
   }
 ]

@@ -115,5 +115,149 @@
         "discount_percent": -40.47
       }
     ]
+  },
+  {
+    "timestamp": "2026-12-14 11:01:14",
+    "user": "el",
+    "game_title": "rdr",
+    "base_usd": 59.99,
+    "continent_filter": "Semua Benua",
+    "recommendations": [
+      {
+        "region_code": "ID",
+        "region_name": "Indonesia",
+        "continent": "Asia",
+        "currency": "IDR",
+        "recommended_local": 685000.0,
+        "recommended_usd": 37.17,
+        "discount_percent": -38.04
+      },
+      {
+        "region_code": "JP",
+        "region_name": "Jepang",
+        "continent": "Asia",
+        "currency": "JPY",
+        "recommended_local": 8430.0,
+        "recommended_usd": 52.4,
+        "discount_percent": -12.64
+      },
+      {
+        "region_code": "KR",
+        "region_name": "Korea Selatan",
+        "continent": "Asia",
+        "currency": "KRW",
+        "recommended_local": 67700.0,
+        "recommended_usd": 51.03,
+        "discount_percent": -14.94
+      },
+      {
+        "region_code": "CN",
+        "region_name": "Tiongkok",
+        "continent": "Asia",
+        "currency": "CNY",
+        "recommended_local": 274.99,
+        "recommended_usd": 41.2,
+        "discount_percent": -31.33
+      },
+      {
+        "region_code": "IN",
+        "region_name": "India",
+        "continent": "Asia",
+        "currency": "INR",
+        "recommended_local": 2820.0,
+        "recommended_usd": 30.3,
+        "discount_percent": -49.5
+      },
+      {
+        "region_code": "PH",
+        "region_name": "Filipina",
+        "continent": "Asia",
+        "currency": "PHP",
+        "recommended_local": 2236.99,
+        "recommended_usd": 34.96,
+        "discount_percent": -41.72
+      },
+      {
+        "region_code": "VN",
+        "region_name": "Vietnam",
+        "continent": "Asia",
+        "currency": "VND",
+        "recommended_local": 732000.0,
+        "recommended_usd": 28.82,
+        "discount_percent": -51.96
+      },
+      {
+        "region_code": "TH",
+        "region_name": "Thailand",
+        "continent": "Asia",
+        "currency": "THB",
+        "recommended_local": 1238.0,
+        "recommended_usd": 35.88,
+        "discount_percent": -40.18
+      },
+      {
+        "region_code": "US",
+        "region_name": "Amerika Serikat",
+        "continent": "Amerika",
+        "currency": "USD",
+        "recommended_local": 59.99,
+        "recommended_usd": 59.99,
+        "discount_percent": 0.0
+      },
+      {
+        "region_code": "BR",
+        "region_name": "Brasil",
+        "continent": "Amerika",
+        "currency": "BRL",
+        "recommended_local": 229.99,
+        "recommended_usd": 41.15,
+        "discount_percent": -31.41
+      },
+      {
+        "region_code": "AR",
+        "region_name": "Argentina",
+        "continent": "Amerika",
+        "currency": "ARS",
+        "recommended_local": 54000.0,
+        "recommended_usd": 33.38,
+        "discount_percent": -44.35
+      },
+      {
+        "region_code": "MX",
+        "region_name": "Meksiko",
+        "continent": "Amerika",
+        "currency": "MXN",
+        "recommended_local": 769.99,
+        "recommended_usd": 38.31,
+        "discount_percent": -36.14
+      },
+      {
+        "region_code": "DE",
+        "region_name": "Jerman (Zona Euro)",
+        "continent": "Eropa",
+        "currency": "EUR",
+        "recommended_local": 52.99,
+        "recommended_usd": 57.48,
+        "discount_percent": -4.19
+      },
+      {
+        "region_code": "GB",
+        "region_name": "Inggris",
+        "continent": "Eropa",
+        "currency": "GBP",
+        "recommended_local": 43.99,
+        "recommended_usd": 57.25,
+        "discount_percent": -4.56
+      },
+      {
+        "region_code": "TR",
+        "region_name": "Turki",
+        "continent": "Timur Tengah",
+        "currency": "TRY",
+        "recommended_local": 1816.99,
+        "recommended_usd": 35.7,
+        "discount_percent": -40.49
+      }
+    ]
   }
 ]
