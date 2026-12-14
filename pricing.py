@@ -75,6 +75,63 @@ def compute_region_price(
         "steam_ref_local": steam_ref
     }
 
+def _build_recommendation_summary(items: list, base_usd: float, max_disc: float) -> list:
+    """Menyusun rangkuman & rekomendasi keputusan harga bagi developer/publisher."""
+    non_us = [x for x in items if x["region_code"] != "US"]
+    if not non_us:
+        return [f"{Theme.GRAY}Data region non-US belum tersedia untuk dirangkum.{Theme.RESET}"]
+
+    deepest = min(non_us, key=lambda x: x["discount_percent"])
+    highest = max(non_us, key=lambda x: x["discount_percent"])
+    avg_disc = sum(x["discount_percent"] for x in non_us) / len(non_us)
+    avg_net_usd = sum(x["net_usd"] for x in non_us) / len(non_us)
+
+    cheaper = [x["region_code"] for x in non_us if x["recommended_local"] < x["steam_ref_local"]]
+    higher = [x["region_code"] for x in non_us if x["recommended_local"] > x["steam_ref_local"]]
+    capped = [x["region_code"] for x in non_us if x["discount_percent"] <= -(max_disc - 1.5)]
+
+    deep_price = format_currency(deepest["recommended_local"], deepest["currency"], deepest["symbol"])
+    high_price = format_currency(highest["recommended_local"], highest["currency"], highest["symbol"])
+
+    cheaper_str = ", ".join(cheaper) if cheaper else "-"
+    higher_str = ", ".join(higher) if higher else "-"
+
+    # Rekomendasi keputusan otomatis berdasarkan proporsi terhadap patokan Steam
+    if len(higher) > len(cheaper):
+        verdict = (
+            f"Mayoritas ({len(higher)}/{len(non_us)}) di atas Steam Std; pertimbangkan "
+            f"turunkan harga di pasar sensitif."
+        )
+    elif len(cheaper) > len(higher):
+        verdict = (
+            f"Mayoritas ({len(cheaper)}/{len(non_us)}) lebih ramah daya beli; aman dipakai "
+            f"untuk mengejar volume rilis."
+        )
+    else:
+        verdict = "Posisi harga seimbang terhadap Steam Std; lanjut uji elastisitas (menu [2])."
+
+    rows = [
+        f"Ringkasan Global  : Avg diskon {Theme.GREEN}{avg_disc:+.1f}%{Theme.RESET} (base ${base_usd:.2f}) | "
+        f"Net avg {Theme.CYAN}${avg_net_usd:.2f}/kopi{Theme.RESET}",
+        f"Diskon Terdalam   : {Theme.WHITE}{deepest['region_name']} ({deepest['region_code']}){Theme.RESET} -> "
+        f"{Theme.GREEN}{deep_price}{Theme.RESET} (${deepest['recommended_usd']:.2f}, {deepest['discount_percent']:+.1f}%)",
+        f"Penyesuaian Tipis : {Theme.WHITE}{highest['region_name']} ({highest['region_code']}){Theme.RESET} -> "
+        f"{Theme.YELLOW}{high_price}{Theme.RESET} (${highest['recommended_usd']:.2f}, {highest['discount_percent']:+.1f}%)",
+        "---",
+        f"Lebih Murah ({len(cheaper):>2})  : {Theme.GREEN}{cheaper_str}{Theme.RESET}",
+        f"Lebih Tinggi ({len(higher):>2}) : {Theme.YELLOW}{higher_str}{Theme.RESET}",
+        "---",
+        f"Keputusan         : {Theme.WHITE}{verdict}{Theme.RESET}"
+    ]
+
+    if capped:
+        rows.append(
+            f"Batas Diskon      : {Theme.CYAN}{', '.join(capped)}{Theme.RESET} menyentuh batas -{max_disc:.0f}% "
+            f"(cek margin di menu [2] PED)."
+        )
+
+    return [fit_text(r, 94) if "\033[" not in r else r for r in rows]
+
 def calculate_regional_pricing(current_user: dict):
     clear_screen()
     print_banner("MULTI-VARIABLE REGIONAL PRICING", user_info=current_user["username"])
@@ -101,6 +158,7 @@ def calculate_regional_pricing(current_user: dict):
     store_fee = DEFAULT_STORE_FEE
     tax_rate = DEFAULT_TAX
     selected_cont = "Semua Benua"
+    computed_items = []
     results = []
 
     B = Theme.BLUE + Theme.BOLD
@@ -137,6 +195,7 @@ def calculate_regional_pricing(current_user: dict):
                 store_fee_pct=store_fee,
                 tax_pct=tax_rate
             )
+            computed_items.append(item)
             cont_discounts.append(item["discount_percent"])
 
             region_label = fit_text(f"{item['region_name']} ({code})", 24)
@@ -171,6 +230,14 @@ def calculate_regional_pricing(current_user: dict):
             print(f"{B}╟{'─' * 126}╢{R}")
 
     print(f"{B}╚{'═' * 126}╝{R}")
+
+    print()
+    summary_rows = _build_recommendation_summary(computed_items, base_usd, max_disc)
+    draw_box(
+        f"KESIMPULAN REKOMENDASI - {fit_text(game_title.upper(), 40)}",
+        summary_rows,
+        width=100
+    )
 
     history = load_json(DB_HISTORY_FILE, [])
     record = {
