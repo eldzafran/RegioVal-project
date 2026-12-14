@@ -322,5 +322,143 @@
     "username": "razan",
     "action": "logout",
     "detail": "Logout dari sesi"
+  },
+  {
+    "timestamp": "2026-12-14 13:03:50",
+    "username": "ads",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 13:03:52",
+    "username": "asdas",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 13:03:54",
+    "username": "das",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 13:03:55",
+    "username": "asd",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 13:03:56",
+    "username": "d",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 13:03:56",
+    "username": "das",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 13:03:57",
+    "username": "dasdsa",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 13:03:57",
+    "username": "d",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 13:03:57",
+    "username": "sa",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 13:03:58",
+    "username": "d",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 13:03:58",
+    "username": "d",
+    "action": "login_dikunci",
+    "detail": "Gagal 3x berturut-turut"
+  },
+  {
+    "timestamp": "2026-12-14 13:04:03",
+    "username": "zx",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 13:04:05",
+    "username": "dads",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 13:04:06",
+    "username": "asd",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 13:04:07",
+    "username": "asd",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 13:04:07",
+    "username": "asd",
+    "action": "login_dikunci",
+    "detail": "Gagal 3x berturut-turut"
+  },
+  {
+    "timestamp": "2026-12-14 13:04:11",
+    "username": "sa",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 13:04:12",
+    "username": "asd",
+    "action": "login_diblokir",
+    "detail": "Percobaan login saat terkunci"
+  },
+  {
+    "timestamp": "2026-12-14 13:04:38",
+    "username": "razan",
+    "action": "login",
+    "detail": "Login berhasil"
+  },
+  {
+    "timestamp": "2026-12-14 13:04:54",
+    "username": "razan",
+    "action": "hitung_harga",
+    "detail": "razan | base $60.00 | max_disc 75% | fee 30%+tax 10%"
+  },
+  {
+    "timestamp": "2026-12-14 13:05:58",
+    "username": "razan",
+    "action": "simulasi_elastisitas",
+    "detail": "Simulasi region ID: 50000.0 -> 100000.0"
+  },
+  {
+    "timestamp": "2026-12-14 13:06:32",
+    "username": "razan",
+    "action": "hapus_data",
+    "detail": "Menghapus semua (3) entri riwayat perhitungan"
+  },
+  {
+    "timestamp": "2026-12-14 14:44:29",
+    "username": "razan",
+    "action": "logout",
+    "detail": "Logout dari sesi"
   }
 ]
