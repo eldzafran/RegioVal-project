@@ -254,7 +254,7 @@ def validate_number(raw_value, min_val=None, max_val=None, allow_float: bool = T
             number = int(text)
     except (TypeError, ValueError, OverflowError):
         return False, None
-    if not math.isfinite(number):  # tolak angka yang terlalu besar (jadi inf)
+    if not math.isfinite(number):
         return False, None
     if min_val is not None and number < min_val:
         return False, None
@@ -330,10 +330,7 @@ def psychological_round(amount: float, currency: str) -> float:
     """Pembulatan psikologis harga ala Steam."""
     if currency == "IDR":
         if amount < 10000:
-            # harga kecil: cukup bulatkan ke ribuan terdekat
             return float(max(math.floor(amount / 1000 + 0.5) * 1000, 1000))
-        # harga normal: pilih harga berakhiran 9.000 yang terdekat
-        # (mis. 116.000 -> 119.000, 240.000 -> 239.000, 398.000 -> 399.000)
         tier = math.floor((amount + 1000) / 10000 + 0.5) * 10000 - 1000
         return float(max(tier, 9000))
     elif currency == "KRW":
@@ -405,15 +402,18 @@ def fit_text(text: str, width: int) -> str:
     """Potong teks agar muat di kolom tabel (menambah '…' jika terpotong)."""
     return text if len(text) <= width else text[:width - 1] + "…"
 
-def select_continent_filter() -> str:
-    from ui import draw_box, prompt_input, Theme
+def select_continent_filter():
+    from ui import draw_box, prompt_input, msg_error, Theme
     rows = [
         f"{Theme.CYAN}[{idx}]{Theme.RESET} {Theme.WHITE}{cont}{Theme.RESET}"
         for idx, cont in enumerate(CONTINENTS, 1)
     ]
     print()
-    draw_box("FILTER WILAYAH / BENUA", rows, width=48, footer="Default: [1] Semua Benua")
-    choice = prompt_input(f"Pilih wilayah [1-{len(CONTINENTS)}]: ")
-    if choice.isdigit() and 1 <= int(choice) <= len(CONTINENTS):
-        return CONTINENTS[int(choice) - 1]
-    return "Semua Benua"
+    draw_box("FILTER WILAYAH / BENUA", rows, width=48, footer=f"Ketik '{CANCEL_WORD}' untuk kembali")
+    while True:
+        choice = prompt_input(f"Pilih wilayah [1-{len(CONTINENTS)}]: ")
+        if choice.lower() == CANCEL_WORD:
+            return None
+        if choice.isdigit() and 1 <= int(choice) <= len(CONTINENTS):
+            return CONTINENTS[int(choice) - 1]
+        msg_error(f"Pilihan tidak tersedia. Masukkan angka 1-{len(CONTINENTS)} atau '{CANCEL_WORD}'.")
