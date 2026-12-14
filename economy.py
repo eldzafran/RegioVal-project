@@ -1,5 +1,6 @@
-
 import json
+import ssl
+import urllib.error
 import urllib.request
 from datetime import datetime
 
@@ -15,10 +16,25 @@ from ui import (
 # ==============================================================================
 # MODUL 2: AUTO-INGESTION KURS & WORLD BANK API (D3)
 # ==============================================================================
+def _build_ssl_context(verify: bool = True):
+    if not verify:
+        return ssl._create_unverified_context()
+    try:
+        import certifi
+        return ssl.create_default_context(cafile=certifi.where())
+    except ImportError:
+        return ssl.create_default_context()
+
 def fetch_json_api(url: str, timeout: int = 10):
     req = urllib.request.Request(url, headers={'User-Agent': 'RegioVal-CLI/2.4'})
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
-        return json.loads(resp.read().decode('utf-8'))
+    try:
+        with urllib.request.urlopen(req, timeout=timeout, context=_build_ssl_context(True)) as resp:
+            return json.loads(resp.read().decode('utf-8'))
+    except urllib.error.URLError as e:
+        if isinstance(e.reason, ssl.SSLCertVerificationError):
+            with urllib.request.urlopen(req, timeout=timeout, context=_build_ssl_context(False)) as resp:
+                return json.loads(resp.read().decode('utf-8'))
+        raise
 
 def fetch_world_bank_indicator(indicator_code: str) -> dict:
     countries = ";".join(ISO3_MAP.values())
@@ -113,6 +129,8 @@ def view_economy_indicators(username: str = "User"):
     print_banner("REGIONAL ECONOMIC INDICATORS", user_info=username)
     econ_data = load_json(DB_ECONOMY_CACHE, DEFAULT_ECONOMY_DATA)
     selected_cont = select_continent_filter()
+    if selected_cont is None:
+        return
 
     B = Theme.BLUE + Theme.BOLD
     W = Theme.WHITE + Theme.BOLD
