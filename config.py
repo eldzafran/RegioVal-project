@@ -406,14 +406,17 @@ def fit_text(text: str, width: int) -> str:
     return text if len(text) <= width else text[:width - 1] + "…"
 
 def select_continent_filter() -> str:
-    from ui import draw_box, prompt_input, Theme
+    from ui import draw_box, prompt_input, Theme, msg_error
     rows = [
         f"{Theme.CYAN}[{idx}]{Theme.RESET} {Theme.WHITE}{cont}{Theme.RESET}"
         for idx, cont in enumerate(CONTINENTS, 1)
     ]
     print()
     draw_box("FILTER WILAYAH / BENUA", rows, width=48, footer="Default: [1] Semua Benua")
-    choice = prompt_input(f"Pilih wilayah [1-{len(CONTINENTS)}]: ")
-    if choice.isdigit() and 1 <= int(choice) <= len(CONTINENTS):
-        return CONTINENTS[int(choice) - 1]
-    return "Semua Benua"
+    while True:
+        choice = prompt_input(f"Pilih wilayah [1-{len(CONTINENTS)}]: ")
+        if not choice:
+            return CONTINENTS[0]
+        if choice.isdigit() and 1 <= int(choice) <= len(CONTINENTS):
+            return CONTINENTS[int(choice) - 1]
+        msg_error(f"Pilihan tidak valid. Masukkan angka 1-{len(CONTINENTS)}.")

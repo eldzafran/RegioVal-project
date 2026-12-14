@@ -312,41 +312,57 @@ def dashboard_cli(user: dict):
         elif choice == "2":
             elasticity_simulation(user)
         elif choice == "3":
-            clear_screen()
-            print_banner("INDIKATOR EKONOMI REGIONAL & KURS", user_info=user["email"])
-            draw_box(
-                "DATA EKONOMI",
-                [
-                    f"{Theme.CYAN}[1]{Theme.RESET} Lihat Indikator Ekonomi Regional & Kurs",
-                    f"{Theme.CYAN}[2]{Theme.RESET} Sinkronisasi Kurs & World Bank",
-                    "---",
-                    f"{Theme.GRAY}[0] Kembali{Theme.RESET}"
-                ],
-                width=66
-            )
-            sub = prompt_input("Pilih aksi [0-2]: ")
-            if sub == "1":
-                view_economy_indicators(user["email"])
-            elif sub == "2":
-                sync_economy_data(user["email"])
+            while True:
+                clear_screen()
+                print_banner("INDIKATOR EKONOMI REGIONAL & KURS", user_info=user["email"])
+                draw_box(
+                    "DATA EKONOMI",
+                    [
+                        f"{Theme.CYAN}[1]{Theme.RESET} Lihat Indikator Ekonomi Regional & Kurs",
+                        f"{Theme.CYAN}[2]{Theme.RESET} Sinkronisasi Kurs & World Bank",
+                        "---",
+                        f"{Theme.GRAY}[0] Kembali{Theme.RESET}"
+                    ],
+                    width=66
+                )
+                sub = prompt_input("Pilih aksi [0-2]: ")
+                if sub == "0":
+                    break
+                elif sub == "1":
+                    view_economy_indicators(user["email"])
+                    break
+                elif sub == "2":
+                    sync_economy_data(user["email"])
+                    break
+                else:
+                    msg_error("Pilihan tidak tersedia.")
+                    pause()
         elif choice == "4":
-            clear_screen()
-            print_banner("RIWAYAT PERHITUNGAN HARGA", user_info=user["email"])
-            draw_box(
-                "RIWAYAT",
-                [
-                    f"{Theme.CYAN}[1]{Theme.RESET} Lihat Daftar, Detail, Ekspor CSV & Hapus Riwayat",
-                    f"{Theme.CYAN}[2]{Theme.RESET} Bandingkan Dua Hasil Perhitungan",
-                    "---",
-                    f"{Theme.GRAY}[0] Kembali{Theme.RESET}"
-                ],
-                width=68
-            )
-            sub = prompt_input("Pilih aksi [0-2]: ")
-            if sub == "1":
-                view_history(user)
-            elif sub == "2":
-                compare_history_calculations(user)
+            while True:
+                clear_screen()
+                print_banner("RIWAYAT PERHITUNGAN HARGA", user_info=user["email"])
+                draw_box(
+                    "RIWAYAT",
+                    [
+                        f"{Theme.CYAN}[1]{Theme.RESET} Lihat Daftar, Detail, Ekspor CSV & Hapus Riwayat",
+                        f"{Theme.CYAN}[2]{Theme.RESET} Bandingkan Dua Hasil Perhitungan",
+                        "---",
+                        f"{Theme.GRAY}[0] Kembali{Theme.RESET}"
+                    ],
+                    width=68
+                )
+                sub = prompt_input("Pilih aksi [0-2]: ")
+                if sub == "0":
+                    break
+                elif sub == "1":
+                    view_history(user)
+                    break
+                elif sub == "2":
+                    compare_history_calculations(user)
+                    break
+                else:
+                    msg_error("Pilihan tidak tersedia.")
+                    pause()
         elif choice == "5":
             data_management_menu(user)
         elif choice == "6":
