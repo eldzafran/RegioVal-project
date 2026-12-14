@@ -12,7 +12,7 @@ import urllib.error
 from datetime import datetime
 
 # ==============================================================================
-# INPUT PASSWORD TERSAMAR (tampil sebagai '*' saat mengetik, lintas OS)
+# INPUT PASSWORD TERSAMAR (tampil sebagai '*' saat mengetik)
 # ==============================================================================
 try:
     import msvcrt  # Windows

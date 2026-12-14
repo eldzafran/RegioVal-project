@@ -1,0 +1,9 @@
+__pycache__/
+*.py[cod]
+d1_*.json
+d3_*.json
+d4_*.json
+d5_*.json
+backups/
+regioval_*.csv
+.vscode/
