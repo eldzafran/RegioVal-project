@@ -15,7 +15,6 @@ from ui import (
 # ==============================================================================
 # MODUL 3: KALKULATOR HARGA REGIONAL, RIWAYAT, & KOMPARASI (D4)
 # ==============================================================================
-# Parameter standar (tidak lagi ditanyakan ke user di Fitur 1)
 DEFAULT_WEIGHTS = (0.45, 0.30, 0.15, 0.10)
 DEFAULT_MAX_DISCOUNT = 75.0
 DEFAULT_STORE_FEE = 30.0
@@ -84,14 +83,14 @@ def calculate_regional_pricing(current_user: dict):
     draw_box(
         "KALKULATOR HARGA REGIONAL STEAM",
         [
-            f"{Theme.GRAY}Masukkan nama game & harga dasar USD (angka bulat).{Theme.RESET}",
+            f"{Theme.GRAY}Masukkan nama game & harga dasar USD (boleh desimal, mis. 29.99).{Theme.RESET}",
             f"{Theme.GRAY}Ketik 'batal' pada kolom harga untuk kembali ke dashboard.{Theme.RESET}"
         ],
         width=82
     )
 
-    game_title = prompt_input("Nama Judul Game         : ") or "Untitled Game"
-    base_usd = ask_number("Harga Dasar USD (mis. 30) : ", min_val=1, allow_float=False)
+    game_title = prompt_input("Nama Judul Game            : ") or "Untitled Game"
+    base_usd = ask_number("Harga Dasar USD (mis. 29.99): ", min_val=0.01, allow_float=True)
     if base_usd is None:
         msg_info("Perhitungan dibatalkan.")
         pause()
