@@ -1,10 +1,12 @@
 import unittest
+from unittest.mock import patch
 import auth
+import dashboard
 from config import (
     DEFAULT_ECONOMY_DATA,
     validate_email, validate_number,
     generate_salt, hash_password, verify_password,
-    psychological_round
+    psychological_round, select_continent_filter
 )
 from pricing import compute_region_price
 
@@ -29,6 +31,32 @@ class TestRegioValEngine(unittest.TestCase):
 
         valid_neg, _ = validate_number("-5", min_val=0.01)
         self.assertFalse(valid_neg)
+
+    def test_invalid_continent_choice_reprompts(self):
+        with patch("ui.prompt_input", side_effect=["asal", "2"]), \
+             patch("ui.draw_box"), \
+             patch("ui.msg_error") as msg_error:
+            self.assertEqual(select_continent_filter(), "Asia")
+        msg_error.assert_called_once()
+
+    def test_blank_continent_choice_keeps_default(self):
+        with patch("ui.prompt_input", return_value=""), patch("ui.draw_box"):
+            self.assertEqual(select_continent_filter(), "Semua Benua")
+
+    def test_invalid_economy_and_history_submenus_reprompt(self):
+        user = {"email": "publisher@studio.com", "username": "publisher"}
+        choices = ["3", "asal", "0", "4", "asal", "0", "0"]
+        with patch("dashboard.prompt_input", side_effect=choices), \
+             patch("dashboard.clear_screen"), \
+             patch("dashboard.print_banner"), \
+             patch("dashboard.draw_box"), \
+             patch("dashboard.msg_error") as msg_error, \
+             patch("dashboard.pause") as pause, \
+             patch("dashboard.log_activity"), \
+             patch("dashboard.msg_info"):
+            dashboard.dashboard_cli(user)
+        self.assertEqual(msg_error.call_count, 2)
+        self.assertEqual(pause.call_count, 2)
 
     def test_password_hashing_and_verification(self):
         salt = generate_salt()

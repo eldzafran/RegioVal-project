@@ -1,3 +1,5 @@
+ 
+
 import sys
 
 from config import (
@@ -328,8 +330,15 @@ def dashboard_cli(user: dict):
                     break
                 elif sub == "1":
                     view_economy_indicators(user["email"])
+<<<<<<< HEAD
                 elif sub == "2":
                     sync_economy_data(user["email"])
+=======
+                    break
+                elif sub == "2":
+                    sync_economy_data(user["email"])
+                    break
+>>>>>>> a1f511b59a168af6378a138a412695f038254fc2
                 else:
                     msg_error("Pilihan tidak tersedia.")
                     pause()
@@ -352,8 +361,15 @@ def dashboard_cli(user: dict):
                     break
                 elif sub == "1":
                     view_history(user)
+<<<<<<< HEAD
                 elif sub == "2":
                     compare_history_calculations(user)
+=======
+                    break
+                elif sub == "2":
+                    compare_history_calculations(user)
+                    break
+>>>>>>> a1f511b59a168af6378a138a412695f038254fc2
                 else:
                     msg_error("Pilihan tidak tersedia.")
                     pause()

@@ -402,13 +402,19 @@ def fit_text(text: str, width: int) -> str:
     """Potong teks agar muat di kolom tabel (menambah '…' jika terpotong)."""
     return text if len(text) <= width else text[:width - 1] + "…"
 
+<<<<<<< HEAD
 def select_continent_filter():
     from ui import draw_box, prompt_input, msg_error, Theme
+=======
+def select_continent_filter() -> str:
+    from ui import draw_box, prompt_input, Theme, msg_error
+>>>>>>> a1f511b59a168af6378a138a412695f038254fc2
     rows = [
         f"{Theme.CYAN}[{idx}]{Theme.RESET} {Theme.WHITE}{cont}{Theme.RESET}"
         for idx, cont in enumerate(CONTINENTS, 1)
     ]
     print()
+<<<<<<< HEAD
     draw_box("FILTER WILAYAH / BENUA", rows, width=48, footer=f"Ketik '{CANCEL_WORD}' untuk kembali")
     while True:
         choice = prompt_input(f"Pilih wilayah [1-{len(CONTINENTS)}]: ")
@@ -417,3 +423,13 @@ def select_continent_filter():
         if choice.isdigit() and 1 <= int(choice) <= len(CONTINENTS):
             return CONTINENTS[int(choice) - 1]
         msg_error(f"Pilihan tidak tersedia. Masukkan angka 1-{len(CONTINENTS)} atau '{CANCEL_WORD}'.")
+=======
+    draw_box("FILTER WILAYAH / BENUA", rows, width=48, footer="Default: [1] Semua Benua")
+    while True:
+        choice = prompt_input(f"Pilih wilayah [1-{len(CONTINENTS)}]: ")
+        if not choice:
+            return CONTINENTS[0]
+        if choice.isdigit() and 1 <= int(choice) <= len(CONTINENTS):
+            return CONTINENTS[int(choice) - 1]
+        msg_error(f"Pilihan tidak valid. Masukkan angka 1-{len(CONTINENTS)}.")
+>>>>>>> a1f511b59a168af6378a138a412695f038254fc2
