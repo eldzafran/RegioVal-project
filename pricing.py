@@ -5,7 +5,7 @@ from datetime import datetime
 from config import (
     DB_ECONOMY_CACHE, DB_HISTORY_FILE, DEFAULT_ECONOMY_DATA,
     load_json, save_json, format_currency, psychological_round, fit_text,
-    select_continent_filter, validate_number, backup_json, log_activity
+    ask_number, backup_json, log_activity
 )
 from ui import (
     Theme, clear_screen, print_banner, draw_box,
@@ -15,34 +15,11 @@ from ui import (
 # ==============================================================================
 # MODUL 3: KALKULATOR HARGA REGIONAL, RIWAYAT, & KOMPARASI (D4)
 # ==============================================================================
-def get_custom_weights() -> tuple:
-    """Mengatur bobot PPP, pendapatan, biaya hidup, dan inflasi (default atau kustom)."""
-    default_weights = (0.45, 0.30, 0.15, 0.10)
-    opt = prompt_input("Gunakan bobot indikator default (45/30/15/10)? (y/n) [default=y]: ").lower()
-    if opt != "n":
-        return default_weights
-
-    msg_info("Masukkan bobot tiap variabel dalam persen (total akan dinormalisasi ke 100%):")
-    v1, w_ppp = validate_number(prompt_input("  Bobot PPP (%)         [default=45]: ") or "45", min_val=0)
-    v2, w_inc = validate_number(prompt_input("  Bobot Pendapatan (%)  [default=30]: ") or "30", min_val=0)
-    v3, w_cos = validate_number(prompt_input("  Bobot Biaya Hidup (%) [default=15]: ") or "15", min_val=0)
-    v4, w_inf = validate_number(prompt_input("  Bobot Inflasi (%)     [default=10]: ") or "10", min_val=0)
-
-    if not (v1 and v2 and v3 and v4):
-        msg_error("Input bobot tidak valid. Menggunakan bobot default (45/30/15/10).")
-        return default_weights
-
-    total = w_ppp + w_inc + w_cos + w_inf
-    if total <= 0:
-        msg_error("Total bobot harus lebih dari 0. Menggunakan bobot default.")
-        return default_weights
-
-    return (
-        round(w_ppp / total, 4),
-        round(w_inc / total, 4),
-        round(w_cos / total, 4),
-        round(w_inf / total, 4)
-    )
+# Parameter standar (tidak lagi ditanyakan ke user di Fitur 1)
+DEFAULT_WEIGHTS = (0.45, 0.30, 0.15, 0.10)
+DEFAULT_MAX_DISCOUNT = 75.0
+DEFAULT_STORE_FEE = 30.0
+DEFAULT_TAX = 10.0
 
 def compute_region_price(
     base_usd: float,
@@ -107,48 +84,24 @@ def calculate_regional_pricing(current_user: dict):
     draw_box(
         "KALKULATOR HARGA REGIONAL STEAM",
         [
-            f"{Theme.GRAY}Atur bobot indikator, batas maksimal diskon, komisi toko, & pajak.{Theme.RESET}"
+            f"{Theme.GRAY}Masukkan nama game & harga dasar USD (angka bulat).{Theme.RESET}",
+            f"{Theme.GRAY}Ketik 'batal' pada kolom harga untuk kembali ke dashboard.{Theme.RESET}"
         ],
         width=82
     )
 
     game_title = prompt_input("Nama Judul Game         : ") or "Untitled Game"
-    is_valid, base_usd = validate_number(
-        prompt_input("Harga Dasar USD (29.99) : "), min_val=0.01
-    )
-    if not is_valid:
-        msg_error("Harga USD harus berupa angka positif.")
+    base_usd = ask_number("Harga Dasar USD (mis. 30) : ", min_val=1, allow_float=False)
+    if base_usd is None:
+        msg_info("Perhitungan dibatalkan.")
         pause()
         return
 
-    # 1. Pengaturan bobot dinamis
-    weights = get_custom_weights()
-
-    # 2. Pengaturan batas maksimal diskon regional
-    v_disc, max_disc = validate_number(
-        prompt_input("Batas maksimal diskon regional (%) [default=75]: ") or "75",
-        min_val=0, max_val=95
-    )
-    if not v_disc:
-        msg_error("Batas diskon harus antara 0% - 95%.")
-        pause()
-        return
-
-    # 3. Pengaturan komisi toko & pajak untuk estimasi pendapatan bersih
-    v_fee, store_fee = validate_number(
-        prompt_input("Komisi toko / Steam fee (%)      [default=30]: ") or "30",
-        min_val=0, max_val=90
-    )
-    v_tax, tax_rate = validate_number(
-        prompt_input("Estimasi pajak / VAT (%)         [default=10]: ") or "10",
-        min_val=0, max_val=50
-    )
-    if not (v_fee and v_tax):
-        msg_error("Input komisi toko atau pajak tidak valid.")
-        pause()
-        return
-
-    selected_cont = select_continent_filter()
+    weights = DEFAULT_WEIGHTS
+    max_disc = DEFAULT_MAX_DISCOUNT
+    store_fee = DEFAULT_STORE_FEE
+    tax_rate = DEFAULT_TAX
+    selected_cont = "Semua Benua"
     results = []
 
     B = Theme.BLUE + Theme.BOLD
@@ -243,10 +196,7 @@ def calculate_regional_pricing(current_user: dict):
     )
     msg_success("Hasil perhitungan otomatis tersimpan ke d4_riwayat_rekomendasi.json.")
 
-    export_opt = prompt_input("Ekspor hasil ini ke file CSV sekarang? (y/n): ").lower()
-    if export_opt == 'y':
-        _export_record_to_csv(current_user["username"], game_title, results)
-
+    msg_info("Ekspor ke CSV tersedia di menu [5] Riwayat Perhitungan.")
     pause()
 
 def _export_record_to_csv(username: str, game_title: str, recommendations: list):
@@ -351,27 +301,21 @@ def view_history(current_user: dict):
         if act == "0":
             return
         elif act == "1":
-            ok, idx = validate_number(prompt_input(f"Nomor riwayat [1-{len(user_hist)}]: "), min_val=1, max_val=len(user_hist), allow_float=False)
-            if ok:
-                _display_history_detail(user_hist[int(idx) - 1])
-            else:
-                msg_error("Nomor riwayat tidak valid.")
-            pause()
-        elif act == "2":
-            ok, idx = validate_number(prompt_input(f"Nomor riwayat yang diekspor [1-{len(user_hist)}]: "), min_val=1, max_val=len(user_hist), allow_float=False)
-            if ok:
-                chosen = user_hist[int(idx) - 1]
-                _export_record_to_csv(current_user["username"], chosen["game_title"], chosen["recommendations"])
-            else:
-                msg_error("Nomor riwayat tidak valid.")
-            pause()
-        elif act == "3":
-            ok, idx = validate_number(prompt_input(f"Nomor riwayat yang dihapus [1-{len(user_hist)}]: "), min_val=1, max_val=len(user_hist), allow_float=False)
-            if not ok:
-                msg_error("Nomor riwayat tidak valid.")
+            idx = ask_number(f"Nomor riwayat [1-{len(user_hist)}]: ", min_val=1, max_val=len(user_hist), allow_float=False)
+            if idx is not None:
+                _display_history_detail(user_hist[idx - 1])
                 pause()
+        elif act == "2":
+            idx = ask_number(f"Nomor riwayat yang diekspor [1-{len(user_hist)}]: ", min_val=1, max_val=len(user_hist), allow_float=False)
+            if idx is not None:
+                chosen = user_hist[idx - 1]
+                _export_record_to_csv(current_user["username"], chosen["game_title"], chosen["recommendations"])
+                pause()
+        elif act == "3":
+            idx = ask_number(f"Nomor riwayat yang dihapus [1-{len(user_hist)}]: ", min_val=1, max_val=len(user_hist), allow_float=False)
+            if idx is None:
                 continue
-            target = user_hist[int(idx) - 1]
+            target = user_hist[idx - 1]
             confirm = prompt_input(f"Hapus riwayat '{target['game_title']}' [{target['timestamp']}]? (y/n): ").lower()
             if confirm == "y":
                 backup_json(DB_HISTORY_FILE)
@@ -434,16 +378,21 @@ def compare_history_calculations(current_user: dict):
     ]
     draw_box("PILIH DUA RIWAYAT UNTUK DIBANDINGKAN", rows, width=86)
 
-    ok1, idx1 = validate_number(prompt_input(f"Pilih Riwayat Pertama [1-{len(user_hist)}]: "), min_val=1, max_val=len(user_hist), allow_float=False)
-    ok2, idx2 = validate_number(prompt_input(f"Pilih Riwayat Kedua   [1-{len(user_hist)}]: "), min_val=1, max_val=len(user_hist), allow_float=False)
-
-    if not (ok1 and ok2) or idx1 == idx2:
-        msg_error("Pilih dua nomor riwayat yang valid dan berbeda.")
-        pause()
+    msg_info("Ketik 'batal' untuk kembali ke dashboard.")
+    idx1 = ask_number(f"Pilih Riwayat Pertama [1-{len(user_hist)}]: ", min_val=1, max_val=len(user_hist), allow_float=False)
+    if idx1 is None:
         return
+    while True:
+        idx2 = ask_number(f"Pilih Riwayat Kedua   [1-{len(user_hist)}]: ", min_val=1, max_val=len(user_hist), allow_float=False)
+        if idx2 is None:
+            return
+        if idx2 == idx1:
+            msg_error("Pilih nomor yang berbeda dari riwayat pertama.")
+            continue
+        break
 
-    h1 = user_hist[int(idx1) - 1]
-    h2 = user_hist[int(idx2) - 1]
+    h1 = user_hist[idx1 - 1]
+    h2 = user_hist[idx2 - 1]
 
     map1 = {r["region_code"]: r for r in h1.get("recommendations", [])}
     map2 = {r["region_code"]: r for r in h2.get("recommendations", [])}

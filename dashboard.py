@@ -2,7 +2,7 @@ import sys
 
 from config import (
     DB_USERS_FILE, DB_ECONOMY_CACHE, DB_HISTORY_FILE, DEFAULT_ECONOMY_DATA,
-    load_json, format_currency, validate_number,
+    load_json, format_currency, ask_number, CANCEL_WORD,
     backup_json, list_backups, restore_json, log_activity, view_activity_log
 )
 from auth import register_cli, login_cli
@@ -32,20 +32,24 @@ def elasticity_simulation(user: dict):
     ]
     draw_box("SIMULASI ELASTISITAS PERMINTAAN REGIONAL", region_rows, width=66, footer="Koefisien PED Default: -1.45")
 
-    code = prompt_input("Masukkan Kode Region (mis. ID / JP / BR / TR): ").upper()
-    if code not in econ_data["regions"] or code == "US":
-        msg_error("Kode region tidak valid.")
-        pause()
-        return
+    msg_info(f"Ketik '{CANCEL_WORD}' kapan saja untuk kembali ke dashboard.")
+    while True:
+        code = prompt_input("Masukkan Kode Region (mis. ID / JP / BR / TR): ").upper()
+        if code == CANCEL_WORD.upper():
+            return
+        if code in econ_data["regions"] and code != "US":
+            break
+        msg_error("Kode region tidak valid. Pilih salah satu kode dari daftar di atas.")
 
     reg = econ_data["regions"][code]
-    valid_cur, current_price = validate_number(prompt_input(f"Harga saat ini ({reg['currency']}): "), min_val=0.01)
-    valid_new, new_price = validate_number(prompt_input(f"Harga simulasi baru ({reg['currency']}): "), min_val=0.01)
-    valid_unit, base_units = validate_number(prompt_input("Estimasi unit terjual/bulan saat ini: "), min_val=1, allow_float=False)
-
-    if not (valid_cur and valid_new and valid_unit):
-        msg_error("Input angka tidak valid (harga harus > 0 dan unit minimal 1).")
-        pause()
+    current_price = ask_number(f"Harga saat ini ({reg['currency']}): ", min_val=0.01)
+    if current_price is None:
+        return
+    new_price = ask_number(f"Harga simulasi baru ({reg['currency']}): ", min_val=0.01)
+    if new_price is None:
+        return
+    base_units = ask_number("Estimasi unit terjual/bulan saat ini: ", min_val=1, allow_float=False)
+    if base_units is None:
         return
 
     ped = -1.45
@@ -84,57 +88,69 @@ _BACKUP_TARGETS = {
 }
 
 def backup_restore_menu(user: dict):
-    clear_screen()
-    print_banner("DATABASE BACKUP & RECOVERY", user_info=user["username"])
-    draw_box(
-        "MANAJEMEN BACKUP & RESTORE JSON",
-        [
-            f"{Theme.CYAN}[1]{Theme.RESET} {Theme.WHITE}Backup semua data sekarang (users, economy, history){Theme.RESET}",
-            f"{Theme.CYAN}[2]{Theme.RESET} {Theme.WHITE}Restore data dari titik backup sebelumnya{Theme.RESET}",
-            "---",
-            f"{Theme.GRAY}[0] Kembali ke Dashboard{Theme.RESET}"
-        ],
-        width=66
-    )
-    choice = prompt_input("Pilih opsi [0-2]: ")
+    while True:
+        clear_screen()
+        print_banner("DATABASE BACKUP & RECOVERY", user_info=user["username"])
+        draw_box(
+            "MANAJEMEN BACKUP & RESTORE JSON",
+            [
+                f"{Theme.CYAN}[1]{Theme.RESET} {Theme.WHITE}Backup semua data sekarang (users, economy, history){Theme.RESET}",
+                f"{Theme.CYAN}[2]{Theme.RESET} {Theme.WHITE}Restore data dari titik backup sebelumnya{Theme.RESET}",
+                "---",
+                f"{Theme.GRAY}[0] Kembali ke Dashboard{Theme.RESET}"
+            ],
+            width=66
+        )
+        choice = prompt_input("Pilih opsi [0-2]: ")
 
-    if choice == "1":
-        for fp in _BACKUP_TARGETS.values():
-            path = backup_json(fp)
-            if path:
-                msg_success(f"Backup berhasil : {path}")
+        if choice == "0":
+            return
+
+        elif choice == "1":
+            for fp in _BACKUP_TARGETS.values():
+                path = backup_json(fp)
+                if path:
+                    msg_success(f"Backup berhasil : {path}")
+                else:
+                    msg_info(f"Dilewati (file {fp} belum ada).")
+            log_activity(user["username"], "backup_data", "Backup seluruh data (users, economy, history)")
+            pause()
+
+        elif choice == "2":
+            msg_info(f"Target file: users / economy / history (ketik '{CANCEL_WORD}' untuk kembali)")
+            filepath = None
+            while filepath is None:
+                target = prompt_input("Pilih file (users/economy/history): ").lower()
+                if target == CANCEL_WORD:
+                    break
+                filepath = _BACKUP_TARGETS.get(target)
+                if filepath is None:
+                    msg_error("Pilihan target tidak valid. Ketik users, economy, atau history.")
+            if filepath is None:
+                continue
+
+            backups = list_backups(filepath)
+            if not backups:
+                msg_error("Belum ada backup untuk file ini.")
+                pause()
+                continue
+
+            b_rows = [f"{Theme.CYAN}[{i}]{Theme.RESET} {b}" for i, b in enumerate(backups, 1)]
+            draw_box(f"DAFTAR BACKUP: {filepath}", b_rows, width=66)
+            idx = ask_number("Pilih nomor backup: ", min_val=1, max_val=len(backups), allow_float=False)
+            if idx is None:
+                continue
+            chosen = backups[idx - 1]
+            if restore_json(filepath, chosen):
+                msg_success(f"Restore berhasil dari {chosen}.")
+                log_activity(user["username"], "restore_data", f"Restore {filepath} dari {chosen}")
             else:
-                msg_info(f"Dilewati (file {fp} belum ada).")
-        log_activity(user["username"], "backup_data", "Backup seluruh data (users, economy, history)")
+                msg_error("Restore gagal.")
+            pause()
 
-    elif choice == "2":
-        msg_info("Target file: users / economy / history")
-        target = prompt_input("Pilih file (users/economy/history): ").lower()
-        filepath = _BACKUP_TARGETS.get(target)
-        if not filepath:
-            msg_error("Pilihan target tidak valid.")
-            pause()
-            return
-        backups = list_backups(filepath)
-        if not backups:
-            msg_error("Belum ada backup untuk file ini.")
-            pause()
-            return
-        b_rows = [f"{Theme.CYAN}[{i}]{Theme.RESET} {b}" for i, b in enumerate(backups, 1)]
-        draw_box(f"DAFTAR BACKUP: {filepath}", b_rows, width=66)
-        is_valid, idx = validate_number(prompt_input("Pilih nomor backup: "), min_val=1, max_val=len(backups), allow_float=False)
-        if not is_valid:
-            msg_error("Nomor backup tidak valid.")
-            pause()
-            return
-        chosen = backups[int(idx) - 1]
-        if restore_json(filepath, chosen):
-            msg_success(f"Restore berhasil dari {chosen}.")
-            log_activity(user["username"], "restore_data", f"Restore {filepath} dari {chosen}")
         else:
-            msg_error("Restore gagal.")
-
-    pause()
+            msg_error("Pilihan tidak valid.")
+            pause()
 
 def show_activity_log(user: dict):
     clear_screen()

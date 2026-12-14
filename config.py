@@ -231,21 +231,58 @@ def validate_email(email: str) -> bool:
         return False
     return bool(_EMAIL_PATTERN.match(email.strip()))
 
+_INT_PATTERN = re.compile(r"-?[0-9]+")
+_FLOAT_PATTERN = re.compile(r"-?[0-9]+(?:\.[0-9]+)?")
+
+CANCEL_WORD = "batal"
+
 def validate_number(raw_value, min_val=None, max_val=None, allow_float: bool = True):
+    """Validasi ketat: hanya digit 0-9 (plus satu titik/koma desimal kalau allow_float).
+    Huruf campuran seperti '12abc', '5e3', '1_000', 'nan', 'inf' otomatis ditolak."""
     if raw_value is None:
         return False, None
+    text = str(raw_value).strip()
     try:
-        text = str(raw_value).strip().replace(",", ".") if allow_float else str(raw_value).strip()
-        number = float(text) if allow_float else int(text)
-    except (TypeError, ValueError):
+        if allow_float:
+            text = text.replace(",", ".")
+            if not _FLOAT_PATTERN.fullmatch(text):
+                return False, None
+            number = float(text)
+        else:
+            if not _INT_PATTERN.fullmatch(text):
+                return False, None
+            number = int(text)
+    except (TypeError, ValueError, OverflowError):
         return False, None
-    if not math.isfinite(number):  # tolak nan / inf / 1e999
+    if not math.isfinite(number):  # tolak angka yang terlalu besar (jadi inf)
         return False, None
     if min_val is not None and number < min_val:
         return False, None
     if max_val is not None and number > max_val:
         return False, None
     return True, number
+
+def ask_number(label: str, min_val=None, max_val=None, allow_float: bool = True):
+    """Minta angka berulang-ulang sampai valid (TIDAK keluar ke menu saat salah input).
+    Return angka, atau None kalau user mengetik 'batal'."""
+    from ui import prompt_input, msg_error
+    while True:
+        raw = prompt_input(label)
+        if raw.lower() == CANCEL_WORD:
+            return None
+        ok, number = validate_number(raw, min_val, max_val, allow_float)
+        if ok:
+            return number
+        kind = "angka" if allow_float else "bilangan bulat (angka saja, tanpa huruf/desimal)"
+        if min_val is not None and max_val is not None:
+            rng = f" antara {min_val} - {max_val}"
+        elif min_val is not None:
+            rng = f" minimal {min_val}"
+        elif max_val is not None:
+            rng = f" maksimal {max_val}"
+        else:
+            rng = ""
+        msg_error(f"Input tidak valid. Masukkan {kind}{rng}. Ketik '{CANCEL_WORD}' untuk kembali.")
 
 # ==============================================================================
 # UTILITAS HASH PASSWORD (SALTED) & VERIFIKASI
