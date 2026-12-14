@@ -1,5 +1,6 @@
 import time
 import getpass
+import pwinput
 from datetime import datetime
 
 from config import (
@@ -31,7 +32,9 @@ def register_cli():
 
     username = prompt_input("Username : ")
     email = prompt_input("Email    : ").lower()
-    password = getpass.getpass(f"  {Theme.BLUE}{Theme.BOLD}❯{Theme.RESET} {Theme.WHITE}Password (min. 6 karakter): {Theme.RESET}").strip()
+    password = pwinput.pwinput(
+    prompt=f"  {Theme.BLUE}{Theme.BOLD}❯{Theme.RESET} {Theme.WHITE}Password (min. 6 karakter): {Theme.RESET}",
+    mask="*").strip()
 
     if not username or not validate_email(email):
         msg_error("Input tidak valid. Pastikan username terisi & format email benar.")
@@ -104,7 +107,9 @@ def login_cli():
         pause()
         return None
 
-    password = getpass.getpass(f"  {Theme.BLUE}{Theme.BOLD}❯{Theme.RESET} {Theme.WHITE}Password         : {Theme.RESET}").strip()
+    password = pwinput.pwinput(
+    prompt=f"  {Theme.BLUE}{Theme.BOLD}❯{Theme.RESET} {Theme.WHITE}Password         : {Theme.RESET}",
+    mask="*").strip()
     users = load_json(DB_USERS_FILE, [])
 
     reason = "Username/email tidak ditemukan"
