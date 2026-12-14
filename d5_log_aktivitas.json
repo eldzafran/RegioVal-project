@@ -196,5 +196,131 @@
     "username": "el",
     "action": "logout",
     "detail": "Logout dari sesi"
+  },
+  {
+    "timestamp": "2026-12-14 12:15:29",
+    "username": "sdas",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 12:15:32",
+    "username": "asd",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 12:15:37",
+    "username": "asd",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 12:15:41",
+    "username": "asd",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 12:15:41",
+    "username": "asd",
+    "action": "login_dikunci",
+    "detail": "Gagal 3x berturut-turut"
+  },
+  {
+    "timestamp": "2026-12-14 12:15:44",
+    "username": "sda",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 12:15:49",
+    "username": "das",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 12:15:51",
+    "username": "dasd",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 12:15:55",
+    "username": "das",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 12:15:57",
+    "username": "sda",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 12:16:02",
+    "username": "qsdsa",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 12:16:06",
+    "username": "edf",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 12:16:10",
+    "username": "fwsfdf",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 12:16:13",
+    "username": "wefwd",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 12:18:22",
+    "username": "rasda",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 12:18:43",
+    "username": "dsda",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 12:19:51",
+    "username": "rasza",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 12:22:36",
+    "username": "eas",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 12:22:40",
+    "username": "sssd",
+    "action": "login_gagal",
+    "detail": "Username/email tidak ditemukan"
+  },
+  {
+    "timestamp": "2026-12-14 12:24:01",
+    "username": "razan",
+    "action": "login",
+    "detail": "Login berhasil"
+  },
+  {
+    "timestamp": "2026-12-14 12:26:25",
+    "username": "razan",
+    "action": "logout",
+    "detail": "Logout dari sesi"
   }
 ]
