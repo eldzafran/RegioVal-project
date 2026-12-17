@@ -13,7 +13,7 @@ from ui import (
 )
 
 # ==============================================================================
-# MODUL 2: AUTO-INGESTION KURS & WORLD BANK API (D3)
+# MODUL 2: AUTO-INGESTION KURS & WORLD BANK API (D2)
 # ==============================================================================
 def fetch_json_api(url: str, timeout: int = 10):
     req = urllib.request.Request(url, headers={'User-Agent': 'RegioVal-CLI/2.4'})
@@ -102,7 +102,7 @@ def sync_economy_data(username: str = "system"):
         econ_data["source"] = "Open Exchange Rates API + World Bank Open Data API"
         save_json(DB_ECONOMY_CACHE, econ_data)
         log_activity(username, "sync_api", "Sinkronisasi data kurs & indikator ekonomi live")
-        msg_success("Cache lokal (d3_indikator_ekonomi.json) telah diperbarui!")
+        msg_success(f"Cache lokal ({DB_ECONOMY_CACHE}) telah diperbarui!")
     else:
         msg_error("Semua API gagal dijangkau. Sistem tetap menggunakan fallback cache lokal.")
 

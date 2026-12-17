@@ -13,7 +13,7 @@ from ui import (
 )
 
 # ==============================================================================
-# MODUL 3: KALKULATOR HARGA REGIONAL, RIWAYAT, & KOMPARASI (D4)
+# MODUL 3: KALKULATOR HARGA REGIONAL, RIWAYAT, & KOMPARASI (D3)
 # ==============================================================================
 DEFAULT_WEIGHTS = (0.45, 0.30, 0.15, 0.10)
 DEFAULT_MAX_DISCOUNT = 75.0
@@ -260,7 +260,7 @@ def calculate_regional_pricing(current_user: dict):
         current_user["username"], "hitung_harga",
         f"{game_title} | base ${base_usd:.2f} | max_disc {max_disc:.0f}% | fee {store_fee:.0f}%+tax {tax_rate:.0f}%"
     )
-    msg_success("Hasil perhitungan otomatis tersimpan ke d4_riwayat_rekomendasi.json.")
+    msg_success(f"Hasil perhitungan otomatis tersimpan ke {DB_HISTORY_FILE}.")
 
     msg_info("Ekspor ke CSV tersedia di menu [5] Riwayat Perhitungan.")
     pause()

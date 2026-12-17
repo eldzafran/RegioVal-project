@@ -3,9 +3,10 @@
 import sys
 
 from config import (
-    DB_USERS_FILE, DB_ECONOMY_CACHE, DB_HISTORY_FILE, DEFAULT_ECONOMY_DATA,
+    DB_USERS_FILE, DB_ECONOMY_CACHE, DB_HISTORY_FILE, DB_LOG_FILE, DEFAULT_ECONOMY_DATA,
     load_json, format_currency, psychological_round, ask_number, CANCEL_WORD,
-    backup_json, list_backups, restore_json, log_activity, view_activity_log
+    backup_json, list_backups, restore_json, log_activity, view_activity_log,
+    cleanup_legacy_data_files
 )
 from auth import register_cli, login_cli, change_password_cli, delete_account_cli
 from economy import sync_economy_data, view_economy_indicators
@@ -377,7 +378,11 @@ def dashboard_cli(user: dict):
             pause()
 
 def main():
+    load_json(DB_USERS_FILE, [])
     load_json(DB_ECONOMY_CACHE, DEFAULT_ECONOMY_DATA)
+    load_json(DB_HISTORY_FILE, [])
+    load_json(DB_LOG_FILE, [])
+    cleanup_legacy_data_files()
     while True:
         clear_screen()
         print_banner("STEAM REGIONAL PRICING & PURCHASING POWER ENGINE")

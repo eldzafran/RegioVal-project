@@ -8,13 +8,18 @@ import hashlib
 from datetime import datetime
 
 # ==============================================================================
-# KONFIGURASI PENYIMPANAN LOKAL (Sesuai DFD D1, D2, D3, D4, D5)
+# KONFIGURASI PENYIMPANAN LOKAL (Sesuai DFD D1-D4)
 # ==============================================================================
 DB_USERS_FILE = "d1_pengguna.json"
-DB_ECONOMY_CACHE = "d3_indikator_ekonomi.json"
-DB_HISTORY_FILE = "d4_riwayat_rekomendasi.json"
-DB_LOG_FILE = "d5_log_aktivitas.json"
+DB_ECONOMY_CACHE = "d2_indikator_ekonomi.json"
+DB_HISTORY_FILE = "d3_riwayat_rekomendasi.json"
+DB_LOG_FILE = "d4_log_aktivitas.json"
 BACKUP_DIR = "backups"
+_LEGACY_DATA_FILES = {
+    DB_ECONOMY_CACHE: "d3_indikator_ekonomi.json",
+    DB_HISTORY_FILE: "d4_riwayat_rekomendasi.json",
+    DB_LOG_FILE: "d5_log_aktivitas.json",
+}
 
 MAX_LOGIN_ATTEMPTS = 3
 LOCKOUT_SECONDS = 60
@@ -34,7 +39,7 @@ DEFAULT_ECONOMY_DATA = {
     "last_updated": "2026-12-03 17:30:00 (Cached)",
     "source": "World Bank / IMF Cached Dataset",
     "regions": {
-        # --- BENUA ASIA ---
+        # --- BENUA ASIA ---          
         "ID": {
             "name": "Indonesia",
             "continent": "Asia",
@@ -307,7 +312,20 @@ def verify_password(password: str, stored_hash: str, salt: str = None) -> bool:
 # ==============================================================================
 # UTILITAS & MANAJEMEN BASIS DATA LOKAL
 # ==============================================================================
+def _migrate_legacy_data_file(filepath: str):
+    legacy_path = _LEGACY_DATA_FILES.get(filepath)
+    if not os.path.exists(filepath) and legacy_path and os.path.exists(legacy_path):
+        shutil.copy2(legacy_path, filepath)
+
+def cleanup_legacy_data_files():
+    """Migrasikan data lama sekali, lalu hapus file lama agar tidak ada duplikat."""
+    for current_path, legacy_path in _LEGACY_DATA_FILES.items():
+        _migrate_legacy_data_file(current_path)
+        if os.path.exists(current_path) and os.path.exists(legacy_path):
+            os.remove(legacy_path)
+
 def load_json(filepath: str, default_data):
+    _migrate_legacy_data_file(filepath)
     if not os.path.exists(filepath):
         save_json(filepath, default_data)
         return default_data
@@ -356,6 +374,7 @@ def psychological_round(amount: float, currency: str) -> float:
 # BACKUP & RESTORE DATA JSON
 # ==============================================================================
 def backup_json(filepath: str) -> str:
+    _migrate_legacy_data_file(filepath)
     if not os.path.exists(filepath):
         return ""
     if not os.path.exists(BACKUP_DIR):
@@ -369,8 +388,14 @@ def backup_json(filepath: str) -> str:
 def list_backups(filepath: str) -> list:
     if not os.path.exists(BACKUP_DIR):
         return []
-    base_name = os.path.basename(filepath)
-    files = [f for f in os.listdir(BACKUP_DIR) if f.startswith(base_name + ".")]
+    base_names = [os.path.basename(filepath)]
+    legacy_path = _LEGACY_DATA_FILES.get(filepath)
+    if legacy_path:
+        base_names.append(os.path.basename(legacy_path))
+    files = [
+        f for f in os.listdir(BACKUP_DIR)
+        if any(f.startswith(base_name + ".") for base_name in base_names)
+    ]
     files.sort(reverse=True)
     return files
 

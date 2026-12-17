@@ -1,12 +1,16 @@
+import os
+import tempfile
 import unittest
 from unittest.mock import patch
 import auth
 import dashboard
+import config
 from config import (
     DEFAULT_ECONOMY_DATA,
     validate_email, validate_number,
     generate_salt, hash_password, verify_password,
-    psychological_round, select_continent_filter
+    psychological_round, select_continent_filter, load_json, backup_json,
+    list_backups, restore_json
 )
 from pricing import compute_region_price
 
@@ -63,6 +67,45 @@ class TestRegioValEngine(unittest.TestCase):
         hashed = hash_password("rahasia123", salt)
         self.assertTrue(verify_password("rahasia123", hashed, salt))
         self.assertFalse(verify_password("salah123", hashed, salt))
+
+    def test_legacy_data_file_migrates_and_keeps_backups_accessible(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            legacy_path = os.path.join(temp_dir, "d3_indikator_ekonomi.json")
+            current_path = os.path.join(temp_dir, "d2_indikator_ekonomi.json")
+            backup_dir = os.path.join(temp_dir, "backups")
+            with open(legacy_path, "w", encoding="utf-8") as file:
+                file.write('{"regions": {"ID": {"currency": "IDR"}}}')
+
+            with patch.dict(config._LEGACY_DATA_FILES, {current_path: legacy_path}), \
+                 patch.object(config, "BACKUP_DIR", backup_dir):
+                self.assertEqual(
+                    load_json(current_path, {}),
+                    {"regions": {"ID": {"currency": "IDR"}}}
+                )
+                self.assertTrue(os.path.exists(legacy_path))
+                backup_name = os.path.basename(backup_json(current_path))
+                self.assertIn(backup_name, list_backups(current_path))
+                legacy_backup = "d3_indikator_ekonomi.json.20261214_185111.bak"
+                with open(os.path.join(backup_dir, legacy_backup), "w", encoding="utf-8") as file:
+                    file.write('{"regions": {}}')
+                self.assertIn(legacy_backup, list_backups(current_path))
+                self.assertTrue(restore_json(current_path, legacy_backup))
+                self.assertEqual(load_json(current_path, {}), {"regions": {}})
+
+    def test_cleanup_removes_duplicate_legacy_data_files(self):
+        with tempfile.TemporaryDirectory() as temp_dir:
+            current_path = os.path.join(temp_dir, "d2_indikator_ekonomi.json")
+            legacy_path = os.path.join(temp_dir, "d3_indikator_ekonomi.json")
+            with open(current_path, "w", encoding="utf-8") as file:
+                file.write('{"regions": {"ID": {"currency": "IDR"}}}')
+            with open(legacy_path, "w", encoding="utf-8") as file:
+                file.write('{"regions": {"ID": {"currency": "OLD"}}}')
+
+            with patch.dict(config._LEGACY_DATA_FILES, {current_path: legacy_path}):
+                config.cleanup_legacy_data_files()
+
+            self.assertTrue(os.path.exists(current_path))
+            self.assertFalse(os.path.exists(legacy_path))
 
     def test_psychological_rounding(self):
         self.assertEqual(psychological_round(240000, "IDR"), 239000.0)
